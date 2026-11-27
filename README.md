@@ -1,95 +1,67 @@
 # 🎧 Onzer
 
-**Un lecteur musical 100 % local, hors-ligne et souverain.**
-Ta musique, sur ton disque, avec un moteur de recommandation qui apprend de toi — sans cloud, sans compte, sans télémétrie.
+**A 100 % local, offline music player that you fully control.**
+Your music, on your disk, with a recommendation engine that learns from you. No cloud, no account, no telemetry.
 
----
+![Rust](https://img.shields.io/badge/Rust-backend-000000?style=flat-square&logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-WAL%20%2B%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757?style=flat-square)
 
-## Le concept
+🇫🇷 [Version française](README.fr.md)
 
-Onzer est un « Spotify local » : tu apportes tes propres fichiers audio, l'application les range,
-les analyse et apprend tes habitudes d'écoute pour te proposer la bonne musique au bon moment.
+<!-- DEMO -->
 
-### Les 4 piliers
+## The idea
 
-| Pilier | Description |
+Onzer works like a local Spotify. You bring your own audio files, and the app sorts them, analyses them and learns your listening habits, so it can suggest the right music at the right moment.
+
+| Pillar | What it means |
 |---|---|
-| 🎵 **Lecteur offline** | Lecture gapless, crossfade, normalisation ReplayGain. Zéro connexion requise. |
-| 🧠 **Reco IA locale** | Analyse du signal audio + apprentissage de tes écoutes, skips, contextes horaires. |
-| 📊 **Stats poussées** | Dashboard permanent + « Onzer Wrapped » généré entièrement en local. |
-| 🤖 **Import automatique** | Un dossier surveillé et une API locale : un script externe dépose, Onzer range et tague. |
+| 🎵 **Offline player** | Gapless playback, crossfade, ReplayGain normalisation. No connection needed. |
+| 🧠 **On-device recommendations** | Audio signal analysis, plus learning from your plays, skips and time-of-day context |
+| 📊 **Rich stats** | A permanent dashboard and an "Onzer Wrapped" generated entirely on your machine |
+| 🤖 **Automatic import** | A watched folder and a local API: an external script drops files, Onzer sorts and tags them |
 
----
+## Tech stack
 
-## Stack technique
+- **Shell:** [Tauri 2](https://v2.tauri.app/)
+- **Backend:** Rust (audio, database, analysis, recommendation)
+- **Frontend:** React 19 + TypeScript + Vite
+- **UI:** Tailwind CSS v4 + shadcn/ui + Motion
+- **Database:** SQLite (WAL + FTS5)
 
-- **Shell** : [Tauri 2](https://v2.tauri.app/)
-- **Backend** : Rust (audio, base de données, analyse, recommandation)
-- **Frontend** : React 19 + TypeScript + Vite
-- **UI** : Tailwind CSS v4 + shadcn/ui + Motion
-- **Base de données** : SQLite (WAL + FTS5)
+The current target is **macOS**. The architecture is deliberately *Android-ready*, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-Cible actuelle : **macOS**. L'architecture est volontairement *Android-ready* — voir
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+## Getting started
 
----
-
-## Prérequis
-
-| Outil | Version | Statut |
-|---|---|---|
-| Node.js | ≥ 20 | ✅ |
-| Rust | ≥ 1.77 | ✅ |
-| Xcode Command Line Tools | — | ✅ |
-
----
-
-## Développement
+Requirements: Node.js ≥ 20, Rust ≥ 1.77, Xcode Command Line Tools.
 
 ```bash
 npm install
 npm run app
 ```
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `npm run app` | Lance l'application en développement (front + backend Rust) |
-| `npm run app:build` | Produit un `.app` et un `.dmg` |
-| `npm run build` | Vérifie les types TypeScript et compile le frontend seul |
-| `cargo test` *(dans `src-tauri/`)* | Exécute les tests du cœur métier |
+| `npm run app` | Runs the app in development (frontend + Rust backend) |
+| `npm run app:build` | Builds a `.app` and a `.dmg` |
+| `npm run build` | Type-checks and builds the frontend only |
+| `cargo test` *(in `src-tauri/`)* | Runs the core test suite |
 
-### ⚠️ Le cache de compilation vit sur le SSD, dans un volume APFS
-
-Deux contraintes se croisent : le cache Rust dépasse vite les 3 Go (trop pour le
-disque interne), mais il ne peut pas vivre sur le volume exFAT non plus — macOS y
-crée des fichiers AppleDouble `._*` qui font **planter** le build script de Tauri.
-
-La solution est une image disque APFS posée sur le Lexar :
-
-```
-/Volumes/Lexar/Perso/Projet/.onzer-build-cache.sparsebundle
-        └── monté sur /Volumes/OnzerBuild
-```
-
-`npm run app` la monte automatiquement. Pour la recréer :
-
-```bash
-hdiutil create -type SPARSEBUNDLE -fs APFS -size 60g -volname OnzerBuild /Volumes/Lexar/Perso/Projet/.onzer-build-cache.sparsebundle
-```
-
-Voir l'ADR-009 pour la politique de stockage complète — en résumé :
-**le volumineux va sur le SSD, seul le petit et l'indispensable restent en interne.**
-
----
+> **Note:** the Rust build cache quickly grows past 3 GB. On my machine it lives in an APFS disk image on an external SSD, because exFAT volumes break Tauri's build script with AppleDouble `._*` files. See ADR-009 in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Documentation
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — décisions d'architecture (ADR)
-- [`historique_prompts.md`](historique_prompts.md) — journal de développement
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): architecture decision records (ADRs)
+- [`docs/DB_SCHEMA.md`](docs/DB_SCHEMA.md): database schema
+- [`docs/IMPORT_API.md`](docs/IMPORT_API.md): local import API
 
----
+## How it was built
 
-## Licence
+Onzer is my largest project. I built it with **Claude Code**, and each architecture choice is recorded as an ADR. The complete development log (more than 1,300 lines of prompts, answers and decisions) is in [`historique_prompts.md`](historique_prompts.md) (in French).
 
-Projet personnel. Onzer ne télécharge, ne distribue et n'héberge aucun contenu :
-il lit uniquement les fichiers que l'utilisateur possède déjà sur sa machine.
+## License
+
+Personal project. Onzer does not download, distribute or host any content. It only plays files the user already has on their machine.

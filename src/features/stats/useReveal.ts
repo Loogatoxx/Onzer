@@ -1,51 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 
 /**
- * Fait apparaître un élément lorsqu'il entre dans le champ de vision.
+ * Ancienne apparition au défilement, désormais immobile.
  *
- * # Pourquoi un observateur plutôt qu'un écouteur de défilement
+ * # Pourquoi elle ne fait plus rien
  *
- * Un `onScroll` se déclenche des dizaines de fois par seconde et impose de
- * mesurer la position de chaque section — travail qui bloque le fil principal
- * et fait saccader le défilement, précisément ce qu'on cherche à rendre
- * agréable. `IntersectionObserver` est évalué par le navigateur hors de ce fil.
+ * La charte « Bande master » (MASTER.md) l'interdit : rien ne se révèle au
+ * défilement. Une section qui attend d'être vue pour apparaître laisse un vide
+ * à qui fait défiler vite, à la vignette, à la capture — et fait de la page
+ * une suite d'effets plutôt qu'un document. Le bilan est donc complet dès
+ * l'affichage.
  *
- * L'observation cesse dès le premier passage : une section déjà vue n'a pas à
- * disparaître si l'on remonte.
+ * Le crochet garde sa forme (`ref`, `className`) pour que les sections qui
+ * l'appellent n'aient pas à changer ; `delayMs` est ignoré.
  */
-export function useReveal<T extends HTMLElement>(delayMs = 0) {
+export function useReveal<T extends HTMLElement>(_delayMs = 0) {
   const ref = useRef<T>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (element === null) return;
-
-    // Respecte le réglage d'accessibilité du système : une animation
-    // d'apparition peut être pénible, voire nauséeuse, pour certaines personnes.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting !== true) return;
-
-        window.setTimeout(() => setVisible(true), delayMs);
-        observer.disconnect();
-      },
-      // La section se révèle un peu avant d'être pleinement visible :
-      // l'animation est déjà en cours quand l'œil arrive dessus.
-      { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
-    );
-
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [delayMs]);
-
-  return {
-    ref,
-    className: `reveal${visible ? " reveal-visible" : ""}`,
-  };
+  return { ref, className: "" };
 }

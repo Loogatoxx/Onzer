@@ -223,20 +223,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Apparition au défilement. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(22px);
-    transition:
-      opacity 650ms var(--ease-out-soft),
-      transform 650ms var(--ease-out-soft);
-  }
-
-  .reveal-visible {
-    opacity: 1;
-    transform: none;
-  }
-
   /* Zone de glissement de la fenêtre (barre de titre masquée). */
   .drag-region {
     -webkit-app-region: drag;

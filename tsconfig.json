@@ -28,5 +28,8 @@
     }
   },
   "include": ["src"],
+  // Les tests node:test tournent sous Node (npm run test:front), pas dans
+  // le navigateur : leurs modules Node restent hors de ce projet.
+  "exclude": ["src/**/*.test.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

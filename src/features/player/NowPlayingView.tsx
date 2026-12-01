@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Artwork } from "@/features/library/Artwork";
 import { useTeintePochette } from "./useTeintePochette";
+import { formatDuFichier } from "./teinte";
 import { Icon } from "@/components/Icon";
 import { formatDuration, ipc, type PlaybackSnapshot } from "@/lib/ipc";
 import { useFermeture } from "@/lib/useFermeture";
@@ -494,10 +495,4 @@ function Minuteur({ restantDuMorceau }: { restantDuMorceau: number }) {
       )}
     </div>
   );
-}
-
-/** Le format d'un fichier, d'après son extension : « FLAC », « MP3 », « M4A ». */
-function formatDuFichier(chemin: string): string {
-  const point = chemin.lastIndexOf(".");
-  return point < 0 ? "Fichier" : chemin.slice(point + 1).toUpperCase();
 }

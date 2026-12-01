@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { ipc } from "@/lib/ipc";
+import { teinteDe } from "./teinte";
 
 /**
  * La teinte dominante d'une pochette, pour en colorer le fond du lecteur.
@@ -87,46 +88,4 @@ function mesurer(uri: string): Promise<string | null> {
     image.onerror = () => resoudre(null);
     image.src = uri;
   });
-}
-
-/** Exportée pour les tests : la moyenne des pixels saturés, assombrie. */
-export function teinteDe(pixels: ArrayLike<number>): string {
-  let r = 0;
-  let v = 0;
-  let b = 0;
-  let n = 0;
-  let rg = 0;
-  let vg = 0;
-  let bg = 0;
-  let ng = 0;
-
-  for (let i = 0; i + 3 < pixels.length; i += 4) {
-    const pr = pixels[i] ?? 0;
-    const pv = pixels[i + 1] ?? 0;
-    const pb = pixels[i + 2] ?? 0;
-    const max = Math.max(pr, pv, pb);
-    const min = Math.min(pr, pv, pb);
-    rg += pr;
-    vg += pv;
-    bg += pb;
-    ng += 1;
-    // Saturé, et ni noir ni blanc : c'est la couleur qu'on retient.
-    if (max - min > 40 && max > 40 && min < 225) {
-      r += pr;
-      v += pv;
-      b += pb;
-      n += 1;
-    }
-  }
-
-  // Assez de pixels colorés pour parler de couleur ; sinon le gris moyen.
-  const [mr, mv, mb] =
-    n >= ng * 0.08 && n > 0 ? [r / n, v / n, b / n] : [rg / Math.max(1, ng), vg / Math.max(1, ng), bg / Math.max(1, ng)];
-
-  // Plafond de luminosité : le titre en `ink` doit rester lisible dessus.
-  const plus = Math.max(mr, mv, mb, 1);
-  // 110 : même un gris plein à ce plafond garde `ink` à 4,6:1 au-dessus.
-  const facteur = Math.min(1, 110 / plus);
-  const hex = (x: number) => Math.round(x * facteur).toString(16).padStart(2, "0");
-  return `#${hex(mr)}${hex(mv)}${hex(mb)}`;
 }

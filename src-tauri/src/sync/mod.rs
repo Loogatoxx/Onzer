@@ -49,13 +49,19 @@ pub struct Avis {
 /// Prévient l'interface. Une notification perdue n'est pas une raison
 /// d'interrompre une fusion qui, elle, a réussi.
 pub fn prevenir(app: &tauri::AppHandle, appareil: &str, resultat: &Fusion) {
+    prevenir_compte(app, appareil, resultat.changements.len());
+}
+
+/// La même annonce, quand on n'a que le nombre de changements — c'est le cas
+/// de la synchronisation par Drive, qui rend un rapport plutôt qu'une fusion.
+pub fn prevenir_compte(app: &tauri::AppHandle, appareil: &str, changements: usize) {
     use tauri::Emitter;
 
     let _ = app.emit(
         EVENEMENT_APPLIQUEE,
         Avis {
             appareil: appareil.to_string(),
-            changements: resultat.changements.len(),
+            changements,
         },
     );
 }

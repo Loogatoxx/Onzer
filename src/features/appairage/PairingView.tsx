@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/Icon";
+import { CarteDrive } from "./CarteDrive";
 import { ScannerQR } from "./ScannerQR";
 import { Telecommande } from "./Telecommande";
 import {
@@ -44,7 +45,8 @@ export function PairingView({ onSynced }: { onSynced: () => void }) {
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-muted">
         Les favoris, les playlists et les paroles passent d&apos;un appareil à
         l&apos;autre, par le Wi-Fi de la maison. Rien ne sort d&apos;ici : pas
-        de compte, pas de serveur, pas d&apos;intermédiaire.
+        de compte, pas de serveur, pas d&apos;intermédiaire — sauf si tu
+        choisis Google Drive, plus bas.
       </p>
 
       <div className="mt-8 max-w-4xl">
@@ -59,6 +61,9 @@ export function PairingView({ onSynced }: { onSynced: () => void }) {
         <Recevoir />
         <SeConnecter onSynced={onSynced} />
       </div>
+
+      {/* L'extension facultative, sous le chemin principal. */}
+      <CarteDrive onSynced={onSynced} />
     </div>
   );
 }

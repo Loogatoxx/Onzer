@@ -10,6 +10,7 @@ mod android;
 pub mod commands;
 pub mod core;
 pub mod db;
+pub mod drive;
 pub mod identify;
 pub mod ingest;
 pub mod library;
@@ -284,6 +285,10 @@ pub fn run() {
             commands::appairage::sync_with_device,
             commands::appairage::fetch_missing_files,
             commands::appairage::read_pairing_link,
+            commands::drive::drive_status,
+            commands::drive::drive_connect,
+            commands::drive::drive_disconnect,
+            commands::drive::drive_sync,
             commands::appairage::sync_journal,
             commands::playback::playback_state,
             commands::reco::start_radio,

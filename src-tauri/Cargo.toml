@@ -39,7 +39,10 @@ sqlx = { version = "0.8", default-features = false, features = [
     "macros",
 ] }
 
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "fs"] }
+# `net`, `io-util` et `time` servent aussi à la connexion Google : un serveur
+# de quelques minutes sur 127.0.0.1, qui lit une requête et attend avec un délai. On
+# les nomme plutôt que de compter sur `axum` ou `reqwest` pour les activer.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "fs", "net", "io-util", "time"] }
 
 # Gestion d'erreurs
 thiserror = "2"
@@ -99,6 +102,11 @@ tempfile = "3"
 # l'adresse Wi-Fi qu'il faut afficher pour que le Mac puisse répondre.
 if-addrs = "0.15.0"
 
+# L'empreinte SHA-256 du défi PKCE, pour la connexion à Google Drive. `blake3`
+# est déjà là, mais la norme impose SHA-256 : Google ne vérifierait rien
+# d'autre.
+sha2 = "0.10"
+
 # Le pont vers la machine virtuelle Java : `cpal` y lit le contexte Android
 # sans lequel il refuse — en paniquant — d'ouvrir le moindre flux audio.
 [target.'cfg(target_os = "android")'.dependencies]
@@ -117,6 +125,11 @@ rustls-platform-verifier = "0.7"
 # qui sont les mêmes des deux côtés. Le renommage rend cette dualité visible à
 # la lecture plutôt qu'au premier message du compilateur.
 jni22 = { package = "jni", version = "0.22", default-features = false }
+
+# Le Trousseau de macOS, pour la connexion à Google Drive : un jeton qui
+# ouvre le Drive sans mot de passe n'a rien à faire dans un fichier ordinaire.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
 
 # Les touches multimédia n'existent que sur un bureau : ce greffon n'a ni
 # implémentation ni sens sur Android, et l'y embarquer casse la compilation

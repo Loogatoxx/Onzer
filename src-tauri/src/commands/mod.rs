@@ -9,6 +9,7 @@ pub mod appairage;
 pub mod artists;
 pub mod categories;
 pub mod collection;
+pub mod drive;
 pub mod home;
 pub mod identify;
 pub mod library;

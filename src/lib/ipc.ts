@@ -502,6 +502,19 @@ export interface SyncReport {
   reprise: ResumeOffer | null;
 }
 
+/** Miroir de `drive::Statut`. */
+export interface DriveStatus {
+  /** La connexion est possible sur cet appareil, dans cette version. */
+  disponible: boolean;
+  connecte: boolean;
+  compte: string | null;
+}
+
+/** Miroir de `drive::RapportDrive` : un rapport par appareil relevé sur Drive. */
+export interface DriveReport {
+  appareils: SyncReport[];
+}
+
 /** Miroir de `sync::client::RapportTransfert`. */
 export interface TransferReport {
   recus: number;
@@ -857,6 +870,23 @@ export const ipc = {
   /** Envoie un ordre à l'appareil qui tient le son. */
   linkCommand: (device: string, action: LinkAction, value?: number): Promise<void> =>
     invoke("link_command", { device, action, value: value ?? null }),
+
+  /** L'état de la connexion à Google Drive, sans toucher au réseau. */
+  driveStatus: (): Promise<DriveStatus> => invoke<DriveStatus>("drive_status"),
+
+  /**
+   * Ouvre la page de Google dans le navigateur et attend l'accord.
+   *
+   * La promesse ne se résout qu'une fois l'utilisateur revenu — jusqu'à cinq
+   * minutes. L'interface doit le dire, sinon le bouton semble mort.
+   */
+  driveConnect: (): Promise<DriveStatus> => invoke<DriveStatus>("drive_connect"),
+
+  driveDisconnect: (): Promise<DriveStatus> => invoke<DriveStatus>("drive_disconnect"),
+
+  /** Relève les autres appareils sur Drive, fusionne, dépose notre état. */
+  driveSync: (scope?: SyncScope): Promise<DriveReport> =>
+    invoke<DriveReport>("drive_sync", { scope: scope ?? null }),
 
   linkOpen: (): Promise<boolean> => invoke<boolean>("link_open"),
 

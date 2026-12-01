@@ -1313,3 +1313,118 @@ publier au grand jour en connaissance de cause.
 
 **🎯 Objectif**
 Pouvoir installer Onzer depuis un lien, et pouvoir le mettre à jour demain sans tout perdre.
+
+---
+
+## Entrée 038 — Une synchro par Google Drive, en option
+
+**💬 Prompt**
+« je veux pouvoir me connecter à mon compte Google et que l'appli accède à mon cloud, où il y
+aura un dossier dédié à Onzer avec tout le contenu, pour que la synchro soit plus facile » —
+puis : abonnement Google à 5 To ; Onzer reste 100 % hors ligne par défaut, Drive est une
+extension facultative ; le Lexar sert de source quand il est là, Drive de secours quand il n'y
+est pas ; miroir complet de la bibliothèque.
+
+**🤖 Réponse (résumé)**
+Mesuré d'abord : 3 925 morceaux, 20,3 Go — trop pour un compte gratuit, sans importance avec
+5 To. Le vrai gain de Drive sur la synchro actuelle n'est pas la place, c'est l'**asynchronie** :
+plus besoin que les deux appareils soient sur le même Wi-Fi, allumés en même temps.
+
+Décisions de l'utilisateur : le Lexar joue **les deux rôles** — source quand il est branché,
+Drive prenant le relais quand il ne l'est pas — et Drive porte un **miroir complet** (fichiers +
+état). La synchro Drive reste désactivée tant qu'on ne l'allume pas : la promesse « hors ligne »
+tient par défaut.
+
+Plan en quatre étapes proposé, rien n'est codé : compte Google et jetons ; état via Drive branché
+sur la fusion existante ; miroir des fichiers ; lecture de secours sans Lexar.
+
+**🔧 Modifications**
+- Aucune — conception seulement, en attente de validation
+
+**🎯 Objectif**
+Synchroniser de n'importe où, sans jamais rendre Onzer dépendant du réseau.
+
+---
+
+## Entrée 039 — Le projet Google, la connexion, et un Rust disparu
+
+**💬 Prompt**
+« quand je relance après fermeture ça bug et si je fais bouton play ça marche pas […] vasy fait
+computer use et je clique quand il faut » — puis « vasy fait tout ce que tu peux sans me demander
+de faire quoi que ce soit »
+
+**🤖 Réponse (résumé)**
+**Bug de relance.** Sur Mac, non reproduit : après ⌘Q et relance, le play repart — le ▶ affiché
+juste après le clic n'est qu'un retard d'affichage. Trouvé au passage : le bouton rouge tue
+l'application et coupe la musique, contre la convention macOS. Sur Android, le code montre la
+cause probable : le service de lecture garde le processus en vie après la fermeture, la relance
+refait tout le démarrage dans ce processus vivant — `init_tracing` (`.init()` panique au second
+appel) et `POIGNEE` (le second `set` est ignoré en silence : la notification commande l'ancien
+lecteur). À confirmer téléphone branché ; reporté à plus tard à la demande de l'utilisateur.
+
+**Projet Google Cloud**, configuré dans Chrome : projet `onzer-516419`, API Drive activée, écran
+de consentement (Onzer, public External), scope `drive.file` — rangé par Google parmi les
+« non sensibles », donc publiable sans audit. Publication impossible pour l'instant : Google
+exige une page d'accueil et une politique de confidentialité sur un domaine vérifié. On reste en
+« Testing », l'utilisateur ajouté comme testeur ; la connexion expirera tous les 7 jours d'ici la
+publication. Identifiants « Onzer Mac » (bureau) et « Onzer Android » (paquet + SHA-1 de la clé
+de publication, relue sur l'APK). Le secret du Mac, montré une seule fois par Google, a dû être
+recréé ; l'ancien est désactivé. Tout est rangé dans `Onzer(Android)/google-oauth.env`, hors du
+dépôt public, vérifié sans être affiché.
+
+**Le module `drive`** : connexion OAuth avec PKCE sur un serveur de bouclage `127.0.0.1`, jeton
+de rafraîchissement dans le Trousseau, jeton d'accès en mémoire seulement. Synchroniser = relever
+les états des autres appareils dans `Onzer/etat/`, les passer au moteur de fusion existant avec
+la même portée, puis déposer le sien — après, pour qu'il porte ce qu'on vient de recevoir. Les
+identifiants sont injectés à la compilation par `build.rs` ; sans eux, Onzer compile et la carte
+dit que Drive n'est pas disponible. Carte « Google Drive » sous les deux moitiés de l'écran
+Synchroniser.
+
+**Non compilé** : la chaîne d'outils Rust a disparu de la machine — aucun `cargo` sur le disque.
+Le TypeScript compile ; le Rust a été relu par un sous-agent. Rien de bloquant pour la
+compilation, mais six corrections : la valeur attendue du test PKCE était fausse (recalculée :
+`…GJSstw-cM`, celle de la RFC) ; avec plusieurs appareils, l'état local est désormais relu après
+chaque fusion, sinon un « je n'aime plus » ancien pouvait écraser un « j'aime » récent ; le nom du
+fichier d'état porte un suffixe tiré du nom complet, pour que deux noms non latins ne se
+confondent pas ; le Trousseau passe par `spawn_blocking` ; une connexion expirée est oubliée au
+lieu de s'afficher « connectée » ; un refus OAuth sans le bon `state` est ignoré.
+
+**🔧 Modifications**
+- ➕ `src-tauri/src/drive/` : `mod.rs`, `oauth.rs`, `api.rs`, `jetons.rs`, `identifiants.rs`
+- ➕ `commands/drive.rs` : `drive_status`, `drive_connect`, `drive_disconnect`, `drive_sync`
+- ✏️ `build.rs` : injection des identifiants Google depuis le fichier hors dépôt
+- ✏️ `Cargo.toml` : `sha2`, `keyring` (macOS), features `tokio` nommées
+- ✏️ `sync::prevenir_compte`, `RapportSync::compter` et `lecture_courante` partagés
+- ➕ `CarteDrive.tsx`, types et appels Drive dans `ipc.ts`, texte d'intro ajusté
+
+**🎯 Objectif**
+Synchroniser de n'importe où, sans jamais rendre Onzer dépendant du réseau.
+
+---
+
+## Entrée 040 — Rust réinstallé, et le module Drive compile du premier coup
+
+**💬 Prompt**
+« j autorise tout »
+
+**🤖 Réponse (résumé)**
+Rust 1.100 réinstallé par `rustup` (installateur officiel, profil minimal + clippy), avec les quatre
+cibles Android. La première compilation a échoué — non sur le code, mais sur un **disque plein** :
+le volume de cache `OnzerBuild` (60 Go) était saturé par les fichiers de l'ancienne chaîne
+d'outils, inutilisables avec la nouvelle. `cargo clean` en a libéré 72 Go ; c'est du cache pur,
+que le projet décrit comme tel.
+
+Ensuite : compilation sans une erreur ni un avertissement, **669 tests verts** (dont les 11 du
+module Drive, PKCE vérifié contre la RFC 7636), clippy muet.
+
+**Premier essai réel, réussi.** Application Mac construite (l'identifiant Google y est bien
+injecté), connexion acceptée par l'utilisateur dans son navigateur, carte « Connecté :
+dsfgcarlos@gmail.com ». Première synchronisation : « Ton état est déposé sur Drive », journal
+`synchronisation par Drive faite appareils=0`. Vérifié dans Google Drive :
+`etat/macbook-air-de-carlos-693a5ce3.json`, propriétaire l'utilisateur, déposé à 20 h 58.
+
+**🔧 Modifications**
+- Aucune dans le code — chaîne d'outils, cache, et essai de bout en bout
+
+**🎯 Objectif**
+Pouvoir compiler et éprouver ce qui avait été écrit à l'aveugle.

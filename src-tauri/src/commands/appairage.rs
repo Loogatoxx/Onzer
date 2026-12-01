@@ -278,7 +278,7 @@ pub async fn sync_with_device(
 ///
 /// Rendre `None` plutôt qu'une erreur quand il n'y a pas de carte son : une
 /// synchronisation n'a aucune raison d'échouer parce qu'aucun son ne sort.
-async fn lecture_courante(app: &AppHandle) -> Option<crate::sync::fusion::LectureSync> {
+pub(crate) async fn lecture_courante(app: &AppHandle) -> Option<crate::sync::fusion::LectureSync> {
     use tauri::Manager;
 
     let etat = app.state::<AppState>();

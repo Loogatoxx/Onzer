@@ -45,7 +45,9 @@ pub struct RapportSync {
 }
 
 impl RapportSync {
-    fn compter(
+    /// Partagé avec la synchronisation par Drive : un même rapport, quel que
+    /// soit le chemin qu'a pris l'état de l'autre appareil.
+    pub(crate) fn compter(
         appareil: &str,
         changements: &[Changement],
         arbitrages: usize,

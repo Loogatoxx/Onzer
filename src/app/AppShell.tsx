@@ -1722,7 +1722,10 @@ export function AppShell({
 
       {mobile && (
         <>
-          {playback.state !== null && (
+          {/* Masqué sous le grand lecteur, comme chez Spotify : les mêmes
+              commandes deux fois à l'écran, c'est deux cibles pour un geste
+              et une barre qui mange la place de la file d'attente. */}
+          {playback.state !== null && route.kind !== "playing" && (
             <MiniPlayer
               state={playback.state}
               onToggle={() => void playback.toggle()}

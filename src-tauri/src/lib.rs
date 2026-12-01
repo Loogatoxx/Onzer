@@ -190,6 +190,10 @@ pub fn run() {
                         Ok(_) => tracing::debug!("bibliothèque saine, rien à réparer"),
                         Err(error) => tracing::warn!(%error, "remise en état impossible"),
                     }
+
+                    // Après la remise en état, qui a calculé les empreintes :
+                    // le tri des doublons qui demandent une écoute.
+                    library::doublons::trier_en_arriere_plan(pool.clone(), resolver.clone());
                 });
             }
 
@@ -289,6 +293,9 @@ pub fn run() {
             commands::drive::drive_connect,
             commands::drive::drive_disconnect,
             commands::drive::drive_sync,
+            commands::drive::drive_send_files,
+            commands::drive::drive_fetch_files,
+            commands::drive::drive_stop_transfer,
             commands::appairage::sync_journal,
             commands::playback::playback_state,
             commands::reco::start_radio,

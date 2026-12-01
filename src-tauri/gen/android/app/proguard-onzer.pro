@@ -19,3 +19,10 @@
 # n'est protégé par rien.
 -keep class com.loogatoxx.onzer.PlaybackService { *; }
 -keep class com.loogatoxx.onzer.PlaybackService$* { *; }
+
+# La connexion à Google Drive : Rust appelle `GoogleDrive.demander` par son nom.
+-keep class com.loogatoxx.onzer.GoogleDrive { *; }
+
+# Le vérificateur HTTPS de `rustls` : Rust cherche cette classe par son nom.
+# R8, qui ne voit aucun appel Java vers elle, la supprimerait.
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }

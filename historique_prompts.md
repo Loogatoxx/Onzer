@@ -1428,3 +1428,177 @@ dsfgcarlos@gmail.com ». Première synchronisation : « Ton état est déposé s
 
 **🎯 Objectif**
 Pouvoir compiler et éprouver ce qui avait été écrit à l'aveugle.
+
+---
+
+## Entrée 041 — Le téléphone rejoint Drive, et deux pannes HTTPS qu'on ne voyait pas
+
+**💬 Prompt**
+« c bon telephone connecter » — puis « c'est ecrit connecter », « et la erreur », « 2 favoris
+ajouter »
+
+**🤖 Réponse (résumé)**
+**La connexion Google sur Android** ne ressemble pas à celle du Mac : ce sont les services Google
+Play qui tiennent l'autorisation et renouvellent le jeton. Onzer ne garde donc aucun secret sur le
+téléphone — seulement le fait d'être connecté, dans ses réglages. Un objet Kotlin `GoogleDrive`
+demande le jeton ; Rust l'appelle par JNI avec un numéro de demande, et la réponse revient par
+`natifJeton` avec ce même numéro. L'APK installé étant signé de la clé de débogage, un second
+identifiant Android a été créé chez Google pour cette empreinte.
+
+**Deux pannes, trouvées à l'essai.** La connexion passait, la synchronisation échouait :
+1. `ClassNotFoundException: org.rustls.platformverifier.CertificateVerifier` — la moitié Java du
+   vérificateur de certificats HTTPS n'avait jamais été dans l'APK. Toute la partie en ligne
+   d'Onzer sur le téléphone en dépendait.
+2. Une fois la classe présente : « certificate was revoked … does not specify OCSP responder ».
+   Bug connu de `rustls-platform-verifier` 0.7.0 (issue #221), corrigé par la 0.7.1 avec sa moitié
+   Android 0.2.0, désormais publiée sur un dépôt Maven GitHub sous le groupe `org.rustls`.
+
+Gradle lit maintenant la version dans `Cargo.lock`, pour que les deux moitiés ne puissent plus
+diverger. Les erreurs réseau affichent toute leur chaîne de causes, au lieu du seul « error
+sending request ».
+
+**Aller-retour réussi sur les deux appareils.** Téléphone : « Repris de MacBook Air de Carlos —
+2 favoris » (46 morceaux du Mac manquent sur le téléphone). Mac : « Repris de Téléphone —
+91 favoris, 1 playlist » (1 morceau du téléphone manque sur le Mac).
+
+**🔧 Modifications**
+- ➕ `GoogleDrive.kt` ; lanceur de consentement dans `MainActivity` ; `play-services-auth`
+- ➕ `android.rs` : `jeton_google`, `natifJeton`, table des demandes en attente
+- ➕ `drive/mod.rs` : module `connexion` Android ; les commandes reçoivent la base
+- ✏️ Gradle : dépôt Maven du vérificateur TLS, version lue dans `Cargo.lock`, règles R8
+- ⬆️ `rustls-platform-verifier` 0.7.1, `rustls-platform-verifier-android` 0.2.0
+- ✏️ `api::causes` : la chaîne complète d'une erreur réseau
+
+**🎯 Objectif**
+Que les deux appareils se retrouvent par Drive, sans être sur le même réseau ni allumés ensemble.
+
+---
+
+## Entrée 042 — Les fichiers audio passent par Drive
+
+**💬 Prompt**
+« okay juste avant tout faut aussi mettre la synchro des musiques, là tu l'as fait pour les favs »
+
+**🤖 Réponse (résumé)**
+Les fichiers vont dans `Onzer/bibliotheque/`, à plat. Chacun porte une propriété privée : la
+**clé**, empreinte de son chemin chez l'appareil qui l'a déposé — c'est par ce chemin que la fusion
+désigne un manquant, donc c'est par lui qu'on le retrouve. Une empreinte plutôt que le chemin parce
+que Drive limite une propriété à 124 octets. Le nom affiché reste lisible (« Artiste — Album —
+Titre.mp3 »), le chemin complet est dans la description.
+
+Deux opérations, à part de la synchronisation de l'état, parce qu'un premier envoi de vingt
+gigaoctets prend des heures :
+- **Envoyer mes morceaux** : un inventaire du dossier (quatre requêtes pour quatre mille fichiers),
+  puis l'envoi de ce qui manque ou a changé de taille — un fichier retagué remplace l'ancien au lieu
+  de s'y ajouter. Envoi « reprenable », obligatoire au-delà de cinq mégaoctets. **Ce qui manque aux
+  autres appareils part en premier** : l'envoi est utile dès les premières minutes.
+- **Récupérer ce qui manque** : les manquants calculés par la fusion (portée comprise), téléchargés
+  puis rangés par **le même import** que le transfert Wi-Fi — extrait de `client.rs` en
+  `ranger_un_fichier_recu`, alias des doublons compris.
+
+Un transfert à la fois, arrêtable après le morceau en cours ; arrêt net sur les erreurs qui se
+répéteraient (Drive plein, connexion expirée). L'avancement passe par le même événement que le
+transfert Wi-Fi, donc la carte retrouve sa barre en revenant sur l'écran.
+
+**🔧 Modifications**
+- ➕ `drive/fichiers.rs` : clé, nom lisible, type MIME, inventaire paginé, envoi reprenable
+- ➕ `drive/mod.rs` : `envoyer_les_morceaux`, `recuperer_les_manquants`, garde et arrêt
+- ✏️ `sync/client.rs` : `ranger_un_fichier_recu` partagé, `Avancement` partagé
+- ➕ Commandes `drive_send_files`, `drive_fetch_files`, `drive_stop_transfer`
+- ➕ Section « Morceaux » de la carte Drive : deux boutons, progression, arrêt, bilan
+- ➕ 5 tests (674 au total)
+
+**🎯 Objectif**
+Que chaque appareil puisse avoir toute la musique de l'autre, sans câble ni même réseau commun.
+
+---
+
+## Entrée 043 — « Synchroniser » fait enfin passer la musique
+
+**💬 Prompt**
+« j'ai une musique sur le Mac que je sais que y a pas sur le tel, "Sans toi j'serais mort" de
+Suzuya, j'ai fait la synchro, il est toujours pas » — puis « j'ai 500 Mb/s, comment ça se fait que
+c'est aussi lent pour envoyer ? »
+
+**🤖 Réponse (résumé)**
+**Un défaut de conception, pas une panne.** « Synchroniser par Drive » ne transportait que l'état ;
+les fichiers attendaient deux autres boutons. On venait de « synchroniser », et le morceau
+n'arrivait pas — exactement ce que le mot promet. `synchroniser_tout` fait maintenant l'état, puis
+envoie **seulement** ce qui manque aux autres appareils, puis récupère ce qui manque ici. Un disque
+de musique débranché ne fait plus perdre l'état reçu : le problème des fichiers est rapporté à part.
+Le miroir complet devient un bouton à part, « Envoyer toute ma bibliothèque ».
+
+**La lenteur, mesurée** : 14 Mo/s puis 3 à 4 Mo/s, au quart de la ligne au mieux. Deux causes dans
+le code : un morceau à la fois, alors que chacun coûte deux allers-retours vers Google pour un
+dixième de seconde de transmission ; et un client HTTP recréé à chaque requête, donc une poignée de
+main TLS complète à chaque fois. Corrigé : un client partagé, quatre envois en parallèle.
+
+**Effet de bord du client partagé**, trouvé à l'essai : « detected excessive load generating
+behavior (too_many_data_frames) ». La bibliothèque `h2` se protège des inondations de petits
+paquets HTTP/2, et Google découpe ses gros téléchargements en une multitude de petits paquets —
+sur une connexion réutilisée, le compte montait jusqu'à la coupure. Le client passe en HTTP/1.1.
+
+Après remplacement de l'app, macOS a redemandé l'accès au Trousseau (le binaire avait changé) :
+l'utilisateur a validé « Toujours autoriser ». Une signature stable de l'app Mac éviterait cette
+question à chaque mise à jour.
+
+**Résultat réel.** Mac : `envoyes=5 deja_la=108 echecs=0`. Téléphone, « Récupérer ce qui
+manque » : 46 morceaux examinés, **14 récupérés et rangés**, 32 déjà présents sous un autre nom,
+aucun échec. « Sans toi j'serais mort » apparaît dans la recherche du téléphone.
+
+**🔧 Modifications**
+- ➕ `drive::synchroniser_tout`, `Etendue { Attendus, Tout }` ; rapport de synchro enrichi
+- ✏️ `drive::http()` : client HTTP unique, HTTP/1.1, connexion gardée ouverte
+- ✏️ Envoi : quatre morceaux en parallèle (`JoinSet`), arrêt net sur erreur définitive
+- ✏️ Carte Drive : compte rendu des fichiers dans la synchro ; « Envoyer toute ma bibliothèque »
+
+**🎯 Objectif**
+Qu'un seul geste, « Synchroniser », amène tout d'un appareil à l'autre — et vite.
+
+---
+
+## Entrée 044 — Le tri des doublons, entièrement automatique
+
+**💬 Prompt**
+« est-ce que le système de doublon sur PC est automatique ? genre une mini IA qui compare titre,
+auteur et longueur […] plus rigoureux sur certains trucs et sur de la logique pure plus souple pour
+faire le tri lui-même […] si j'installe la discographie entière d'un artiste que j'ai déjà […] tu
+mets full auto » — puis : autonomie totale, commit et push de chaque changement.
+
+**🤖 Réponse (résumé)**
+**L'existant, mesuré.** Automatique : fichier identique, même audio, ou même titre + artiste à
+±2 s. Manuel : le panneau « doublons probables » — 38 groupes, regroupés **par titre seul** :
+« Alicante » de Karmen et de Gambino, « Athéna » d'Orelsan et de KRYPTOO… L'utilisateur en avait
+écarté une trentaine à la main. L'empreinte acoustique existait, mais ne servait qu'à AcoustID.
+
+**Pas une IA : des règles, et le son comme juge.** Candidats : un artiste en commun, le même titre
+une fois le bruit retiré (feat., remaster, casse, accents — *souple*), les mêmes marqueurs de
+version (live, remix, acoustique, slowed… — *strict*), moins de 15 s d'écart. Puis Chromaprint
+aligne les deux empreintes et mesure leur recouvrement.
+
+**Seuils fixés sur la vraie bibliothèque**, en lecture seule : 13 vrais doublons à 1,00, un à 0,96 ;
+« Dracula (with JENNIE) » à 0,83 et « Rêves bizarres » album/single à 0,71 — des versions qu'on
+garde ; « Festival de rêves » pistes 2 et 17 à 0,00. Deux paires homonymes à 2 et 3 s d'écart
+(« Esprit », « Belle plus que bête ») sortaient aussi à 0,00 : sondées, ce n'est pas une erreur —
+15 bits d'écart sur 32, des sons sans rapport. Seuil retenu : **0,90**, du côté prudent.
+
+**La fusion ne perd rien**, prouvé par un test sur une vraie base : le meilleur exemplaire est
+gardé (sans perte > débit > fréquence, puis paroles, écoutes, favori, ancienneté) et reçoit les
+écoutes, les statistiques additionnées, le favori, les paroles, la note, la place en playlist et
+les enchaînements de la copie ; un alias évite que l'autre appareil ne la renvoie. Le fichier
+écarté va dans `_Doublons`, jamais supprimé. Une paire jugée différente est retenue et n'est plus
+réécoutée.
+
+**Quand** : au démarrage, après chaque import (dossier ou dépôt surveillé), après chaque réception
+de morceaux (Wi-Fi ou Drive). Le panneau manuel ne montre plus que les paires impossibles à
+écouter.
+
+**🔧 Modifications**
+- ➕ `library/doublons.rs` : clé souple, marqueurs, similarité, candidats, choix, fusion, tri
+- ✏️ `identify/fingerprint.rs` : `empreinte_brute` exposée
+- ✏️ `near_duplicates` : seulement les paires indécises, artiste requis
+- ✏️ Tri lancé au démarrage, après import, après transfert
+- ➕ 13 tests, dont la fusion sur base réelle ; mesure et sonde manuelles
+
+**🎯 Objectif**
+Importer la discographie d'un artiste déjà à moitié présent sans avoir à trier quoi que ce soit.

@@ -4,19 +4,15 @@ import { Icon } from "@/components/Icon";
 import { formatDuration, ipc, type NearDuplicate } from "@/lib/ipc";
 
 /**
- * Doublons probables.
+ * Les doublons que le tri automatique n'a pas su trancher.
  *
- * # Pourquoi Onzer ne tranche pas tout seul
+ * # Pourquoi ce panneau est presque toujours absent
  *
- * Le dédoublonnage automatique s'arrête là où l'audio diffère réellement : deux
- * fichiers de durées différentes **sont** deux enregistrements différents, et
- * souvent deux versions légitimes — le clip et la version album, un live et un
- * studio. Les fusionner d'autorité ferait disparaître une version que tu
- * voulais garder.
- *
- * Onzer se contente donc de les rapprocher, avec ce qu'il faut pour décider :
- * la durée, l'album, et le nombre d'écoutes — c'est presque toujours celui
- * qu'on a écouté qu'on garde.
+ * Onzer trie seul : il compare le son des morceaux de même titre et de même
+ * artiste, fusionne les vrais doublons — en gardant le meilleur exemplaire et
+ * en lui reportant écoutes, favori et playlists — et retient les versions
+ * différentes. Ne reste ici que ce qu'il n'a pas pu écouter, un fichier abîmé
+ * ou hors ligne : là, toi seul peux décider.
  */
 export function DuplicatePanel({
   onRemoved,

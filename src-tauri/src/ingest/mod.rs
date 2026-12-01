@@ -122,6 +122,8 @@ fn spawn_inbox_loop(
                     Ok(_) => {}
                     Err(error) => tracing::warn!(%error, "rattachement des .lrc impossible"),
                 }
+
+                crate::library::doublons::trier_en_arriere_plan(pool.clone(), resolver.clone());
             }
         }
     });

@@ -127,6 +127,12 @@ pub async fn import_folder(
         "import terminé"
     );
 
+    // Une discographie entière importée d'un coup : le tri passe derrière et
+    // écarte de lui-même ce qu'on avait déjà.
+    if summary.imported > 0 {
+        crate::library::doublons::trier_en_arriere_plan(state.pool.clone(), paths.clone());
+    }
+
     Ok(summary)
 }
 
@@ -501,16 +507,6 @@ pub async fn remove_track(state: State<'_, AppState>, track_id: i64) -> Result<(
     Ok(())
 }
 
-/// Écart de durée en deçà duquel deux morceaux homonymes sont *soupçonnés*
-/// d'être le même.
-///
-/// Le dédoublonnage automatique s'arrête à deux secondes — au-delà, l'audio est
-/// réellement différent et Onzer n'a pas à trancher. Mais un clip et sa version
-/// album diffèrent souvent de cinq à quinze secondes, et l'utilisateur, lui,
-/// voit bien deux fois le même morceau. Vingt secondes couvrent ces cas sans
-/// rapprocher deux titres homonymes sans rapport.
-const NEAR_DUPLICATE_TOLERANCE_MS: i64 = 20_000;
-
 /// Deux versions d'un même titre, à l'appréciation de l'utilisateur.
 #[derive(Debug, serde::Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
@@ -526,56 +522,57 @@ pub struct NearDuplicate {
     pub play_count: i64,
 }
 
-/// Morceaux qui se ressemblent assez pour mériter un coup d'œil.
+/// Les doublons que le tri automatique n'a pas su trancher.
 ///
-/// # Pourquoi Onzer ne les fusionne pas lui-même
+/// # Pourquoi la liste est presque toujours vide
 ///
-/// Leur audio diffère : ce sont bel et bien deux fichiers distincts, et souvent
-/// deux versions légitimes — le clip et la version album, un live et un studio.
-/// Les fusionner d'autorité ferait disparaître une version que l'utilisateur
-/// voulait garder, sans qu'il l'ait demandé.
+/// Le tri automatique (`library::doublons`) compare le son des candidats et
+/// tranche seul : il fusionne les vrais doublons et retient les paires
+/// différentes. Il ne reste ici que les paires dont un fichier n'a pas pu être
+/// écouté — l'utilisateur est alors le seul à pouvoir décider.
 ///
-/// Onzer se contente donc de les **rapprocher**, avec ce qu'il faut pour
-/// décider : la durée, l'album, et le nombre d'écoutes — c'est presque toujours
-/// celui qu'on a écouté qu'on garde.
+/// L'ancienne version regroupait par titre seul : « Alicante » de deux artistes
+/// différents y passait pour un doublon, et il fallait l'écarter à la main.
 #[tauri::command]
 pub async fn near_duplicates(state: State<'_, AppState>) -> Result<Vec<NearDuplicate>> {
-    let rows = sqlx::query_as::<_, NearDuplicate>(
-        "SELECT t.id, t.title,
-                (SELECT a.name FROM track_artists ta
-                   JOIN artists a ON a.id = ta.artist_id
-                  WHERE ta.track_id = t.id AND ta.role = 'main'
-                  ORDER BY ta.position LIMIT 1) AS artist,
-                al.title AS album,
-                t.duration_ms,
-                t.normalized_title AS group_key,
-                t.relative_path,
-                (SELECT COUNT(*) FROM play_events e WHERE e.track_id = t.id) AS play_count
-           FROM tracks t
-      LEFT JOIN albums al ON al.id = t.album_id
-          WHERE t.deleted_at IS NULL
-            AND EXISTS (
-                SELECT 1 FROM tracks other
-                 WHERE other.id <> t.id
-                   AND other.deleted_at IS NULL
-                   AND other.normalized_title = t.normalized_title
-                   AND ABS(other.duration_ms - t.duration_ms) <= ?
-            )
-          ORDER BY t.normalized_title, t.duration_ms",
-    )
-    .bind(NEAR_DUPLICATE_TOLERANCE_MS)
-    .fetch_all(&state.pool)
-    .await?;
-
-    // Les groupes déclarés légitimes disparaissent : sans cela, le panneau
-    // redemanderait éternellement pour une reprise ou deux interludes
-    // homonymes.
     let ignored = ignored_groups(&state.pool).await?;
+    let mut lignes: Vec<NearDuplicate> = Vec::new();
+    let mut vues = std::collections::HashSet::new();
 
-    Ok(rows
-        .into_iter()
-        .filter(|row| !ignored.contains(&row.group_key))
-        .collect())
+    for (a, b) in crate::library::doublons::indecises(&state.pool).await? {
+        let groupe = crate::library::doublons::cle_titre(&a.titre);
+        if ignored.contains(&groupe) {
+            continue;
+        }
+        for fiche in [a, b] {
+            if !vues.insert(fiche.id) {
+                continue;
+            }
+            let (artist, album): (Option<String>, Option<String>) = sqlx::query_as(
+                "SELECT (SELECT ar.name FROM track_artists ta JOIN artists ar ON ar.id = ta.artist_id
+                          WHERE ta.track_id = t.id AND ta.role = 'main' ORDER BY ta.position LIMIT 1),
+                        al.title
+                   FROM tracks t LEFT JOIN albums al ON al.id = t.album_id WHERE t.id = ?",
+            )
+            .bind(fiche.id)
+            .fetch_one(&state.pool)
+            .await?;
+            lignes.push(NearDuplicate {
+                id: fiche.id,
+                title: fiche.titre,
+                artist,
+                album,
+                duration_ms: fiche.duree_ms,
+                group_key: groupe.clone(),
+                relative_path: fiche.chemin,
+                play_count: fiche.ecoutes,
+            });
+        }
+    }
+
+    // L'interface découpe les groupes en suivant l'ordre : on le lui garantit.
+    lignes.sort_by(|x, y| x.group_key.cmp(&y.group_key).then(x.duration_ms.cmp(&y.duration_ms)));
+    Ok(lignes)
 }
 
 /// Groupes de doublons que l'utilisateur a déclarés légitimes.

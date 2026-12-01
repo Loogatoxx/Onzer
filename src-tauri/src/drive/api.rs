@@ -13,7 +13,6 @@
 //! risque donc pas de tomber sur un dossier homonyme que l'utilisateur aurait
 //! fait lui-même : celui-là, l'API ne le montre tout simplement pas.
 
-use std::time::Duration;
 
 use serde::Deserialize;
 
@@ -40,13 +39,9 @@ struct Liste {
     files: Vec<Fichier>,
 }
 
+/// Le client partagé du module (voir `drive::http`).
 fn client() -> Result<reqwest::Client> {
-    reqwest::Client::builder()
-        // Un état chargé de paroles pèse quelques mégaoctets : sur une
-        // connexion mobile médiocre, deux minutes ne sont pas de trop.
-        .timeout(Duration::from_secs(120))
-        .build()
-        .map_err(|e| OnzerError::Invalid(format!("client HTTP : {e}")))
+    super::http()
 }
 
 /// Transforme une réponse en erreur lisible quand elle n'est pas un succès.
@@ -66,7 +61,29 @@ async fn verifier(reponse: reqwest::Response) -> Result<reqwest::Response> {
 }
 
 fn reseau(e: reqwest::Error) -> OnzerError {
-    OnzerError::Invalid(format!("Google Drive injoignable : {e}"))
+    OnzerError::Invalid(format!("Google Drive injoignable : {}", causes(&e)))
+}
+
+/// Une erreur et toutes ses causes, de la plus générale à la plus précise.
+///
+/// # Pourquoi
+///
+/// `reqwest` n'affiche que sa couche : « error sending request for url ». La
+/// cause réelle — un certificat refusé, un nom introuvable, un délai dépassé —
+/// est trois niveaux plus bas. Sur le téléphone elle n'était lisible que dans
+/// les journaux du système ; l'afficher ici la met sous les yeux de qui essaie.
+pub fn causes(erreur: &dyn std::error::Error) -> String {
+    let mut texte = erreur.to_string();
+    let mut courante = erreur.source();
+    while let Some(cause) = courante {
+        let morceau = cause.to_string();
+        if !texte.contains(&morceau) {
+            texte.push_str(" → ");
+            texte.push_str(&morceau);
+        }
+        courante = cause.source();
+    }
+    texte
 }
 
 /// Échappe un nom pour l'insérer dans une requête de recherche Drive.

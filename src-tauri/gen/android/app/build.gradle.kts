@@ -67,6 +67,12 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    // La connexion à Google Drive : l'API d'autorisation des services Google
+    // Play, qui présente le consentement natif et renouvelle le jeton d'accès.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // La moitié Java du vérificateur HTTPS de `rustls` (voir le dépôt déclaré
+    // dans le `build.gradle.kts` racine). La version suit celle de `Cargo.lock`.
+    implementation("org.rustls:rustls-platform-verifier:${rootProject.extra["versionDuVerificateurTls"]}")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

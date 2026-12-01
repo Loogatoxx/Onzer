@@ -11,6 +11,9 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
@@ -35,6 +38,18 @@ class MainActivity : TauriActivity() {
     private val FOND = Color.rgb(8, 8, 10)
   }
 
+  /**
+   * Le retour de l'écran de consentement de Google.
+   *
+   * # Pourquoi il est enregistré dans `onCreate`
+   *
+   * Android n'accepte d'enregistrer un lanceur qu'avant que l'activité ne soit
+   * visible. L'enregistrer au moment de la demande — ce qui serait plus naturel —
+   * lève une exception si l'utilisateur est déjà sur l'écran.
+   */
+  var lanceurDrive: ActivityResultLauncher<IntentSenderRequest>? = null
+    private set
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // # Pourquoi la barre d'état est peinte à la main
     //
@@ -47,6 +62,11 @@ class MainActivity : TauriActivity() {
       navigationBarStyle = SystemBarStyle.dark(FOND),
     )
     super.onCreate(savedInstanceState)
+    lanceurDrive =
+      registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { retour ->
+        GoogleDrive.recevoir(this, retour.data)
+      }
+    GoogleDrive.attacher(this)
     demanderLAccesALaMusique()
     demanderLAccesComplet()
   }

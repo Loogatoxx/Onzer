@@ -50,6 +50,26 @@ pub struct Fingerprint {
 
 /// Calcule l'empreinte acoustique d'un fichier.
 pub fn fingerprint_file(path: &Path) -> Result<Fingerprint> {
+    let config = Configuration::preset_test2();
+    let (raw, duree) = empreinte_brute(path, FINGERPRINT_SECONDS)?;
+    let compressed = FingerprintCompressor::from(&config).compress(&raw);
+
+    Ok(Fingerprint {
+        encoded: base64_url_encode(&compressed),
+        duration_seconds: duree.round().max(1.0) as u32,
+    })
+}
+
+/// L'empreinte brute — une suite d'entiers de 32 bits, un par huitième de
+/// seconde environ — et la durée totale du morceau, en secondes.
+///
+/// # Pourquoi elle est exposée
+///
+/// AcoustID n'en reçoit que la forme compressée. Mais comparer deux fichiers
+/// entre eux — « est-ce le même enregistrement ? » — se fait sur la forme
+/// brute, avec l'outil de Chromaprint qui aligne deux empreintes et mesure
+/// leurs différences bit à bit. C'est ce qui sert au tri des doublons.
+pub fn empreinte_brute(path: &Path, secondes: f32) -> Result<(Vec<u32>, f32)> {
     // `preset_test2` correspond à l'algorithme employé par AcoustID. En changer
     // rendrait toutes les empreintes inexploitables.
     let config = Configuration::preset_test2();
@@ -58,7 +78,7 @@ pub fn fingerprint_file(path: &Path) -> Result<Fingerprint> {
         path,
         DecodeRequest {
             target_rate: config.sample_rate(),
-            max_seconds: FINGERPRINT_SECONDS,
+            max_seconds: secondes,
             // Zéro : l'empreinte doit partir du tout début du morceau pour
             // correspondre à la référence indexée.
             skip_intro_ratio: 0.0,
@@ -93,12 +113,7 @@ pub fn fingerprint_file(path: &Path) -> Result<Fingerprint> {
         ));
     }
 
-    let compressed = FingerprintCompressor::from(&config).compress(raw);
-
-    Ok(Fingerprint {
-        encoded: base64_url_encode(&compressed),
-        duration_seconds: audio.duration_seconds.round().max(1.0) as u32,
-    })
+    Ok((raw.to_vec(), audio.duration_seconds))
 }
 
 /// Encodage base64 en variante **URL**, sans remplissage.

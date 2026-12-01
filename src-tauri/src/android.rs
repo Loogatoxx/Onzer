@@ -73,6 +73,12 @@ unsafe fn installer_le_contexte(raw: *mut RawJavaVM) -> Result<(), String> {
             let _ = SERVICE.set(globale);
         }
     }
+    // Même raison, pour la connexion à Google Drive.
+    if let Ok(classe) = env.find_class("com/loogatoxx/onzer/GoogleDrive") {
+        if let Ok(globale) = env.new_global_ref(&classe) {
+            let _ = GOOGLE_DRIVE.set(globale);
+        }
+    }
 
     let application = application_courante(&mut env)?;
 
@@ -187,6 +193,9 @@ static POIGNEE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new
 /// Voir `installer_le_contexte` : c'est le seul moment où le chargeur de
 /// classes de l'application est en vue.
 static SERVICE: std::sync::OnceLock<jni::objects::GlobalRef> = std::sync::OnceLock::new();
+
+/// La classe de la connexion à Google Drive, capturée au chargement.
+static GOOGLE_DRIVE: std::sync::OnceLock<jni::objects::GlobalRef> = std::sync::OnceLock::new();
 
 /// À appeler une fois au démarrage.
 pub fn retenir_la_poignee(app: tauri::AppHandle) {
@@ -361,4 +370,111 @@ pub extern "system" fn Java_com_loogatoxx_onzer_PlaybackService_natifArreter(
             let _ = player.stop(pool).await;
         })
     });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Google Drive
+// ════════════════════════════════════════════════════════════════════════════
+
+/// Les demandes de jeton en cours, par numéro.
+///
+/// # Pourquoi un numéro plutôt qu'un rappel
+///
+/// La réponse revient de Kotlin sur un autre fil, longtemps après — l'écran de
+/// consentement peut rester ouvert une minute. Le numéro relie cette réponse à
+/// la tâche Rust qui l'attend, sans qu'aucune des deux ne bloque l'autre.
+type Attente = tokio::sync::oneshot::Sender<Result<String, String>>;
+
+fn attentes() -> &'static std::sync::Mutex<std::collections::HashMap<i64, Attente>> {
+    static ATTENTES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<i64, Attente>>> =
+        std::sync::OnceLock::new();
+    ATTENTES.get_or_init(Default::default)
+}
+
+static PROCHAINE_DEMANDE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(1);
+
+/// Demande un jeton d'accès Drive aux services Google Play.
+///
+/// `interactif` autorise l'écran de consentement ; sans lui, une autorisation
+/// absente rend une erreur au lieu d'ouvrir une fenêtre.
+pub async fn jeton_google(interactif: bool) -> Result<String, String> {
+    let numero = PROCHAINE_DEMANDE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let (envoi, reception) = tokio::sync::oneshot::channel();
+    attentes()
+        .lock()
+        .map_err(|_| "verrou des demandes empoisonné".to_string())?
+        .insert(numero, envoi);
+
+    if let Err(erreur) = demander_a_kotlin(interactif, numero) {
+        let _ = attentes().lock().map(|mut a| a.remove(&numero));
+        return Err(erreur);
+    }
+
+    // Le consentement laisse le temps de lire ; un jeton déjà accordé arrive
+    // en une seconde ou deux, et au-delà quelque chose est coincé.
+    let delai = std::time::Duration::from_secs(if interactif { 300 } else { 30 });
+    match tokio::time::timeout(delai, reception).await {
+        Ok(Ok(reponse)) => reponse,
+        Ok(Err(_)) => Err("la demande de jeton a été abandonnée".to_string()),
+        Err(_) => {
+            let _ = attentes().lock().map(|mut a| a.remove(&numero));
+            Err("Google n'a pas répondu à temps".to_string())
+        }
+    }
+}
+
+fn demander_a_kotlin(interactif: bool, numero: i64) -> Result<(), String> {
+    let contexte = ndk_context::android_context();
+    let vm = unsafe { JavaVM::from_raw(contexte.vm().cast()) }.map_err(|e| e.to_string())?;
+    let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
+
+    let application = unsafe { JObject::from_raw(contexte.context().cast()) };
+    let classe = GOOGLE_DRIVE
+        .get()
+        .ok_or_else(|| "classe GoogleDrive non capturée au chargement".to_string())?;
+    let classe = jni::objects::JClass::from(unsafe { JObject::from_raw(classe.as_obj().as_raw()) });
+
+    let resultat = env.call_static_method(
+        &classe,
+        "demander",
+        "(Landroid/content/Context;ZJ)V",
+        &[
+            (&application).into(),
+            jni::objects::JValue::Bool(u8::from(interactif)),
+            jni::objects::JValue::Long(numero),
+        ],
+    );
+
+    // Une exception laissée en suspens fait planter le prochain appel JNI.
+    let _ = env.exception_clear();
+    resultat.map(|_| ()).map_err(|e| format!("appel de GoogleDrive.demander : {e}"))
+}
+
+/// La réponse de Kotlin : un jeton, ou une erreur. Exactement une par demande.
+#[no_mangle]
+pub extern "system" fn Java_com_loogatoxx_onzer_GoogleDrive_natifJeton(
+    mut env: JNIEnv,
+    _classe: JObject,
+    numero: jni::sys::jlong,
+    jeton: jni::objects::JString,
+    erreur: jni::objects::JString,
+) {
+    let mut lire = |chaine: &jni::objects::JString| -> Option<String> {
+        if chaine.is_null() {
+            return None;
+        }
+        env.get_string(chaine).ok().map(String::from)
+    };
+
+    let reponse = match (lire(&jeton), lire(&erreur)) {
+        (Some(jeton), _) => Ok(jeton),
+        (None, Some(erreur)) => Err(erreur),
+        (None, None) => Err("réponse vide des services Google".to_string()),
+    };
+
+    if let Ok(mut attentes) = attentes().lock() {
+        if let Some(envoi) = attentes.remove(&numero) {
+            let _ = envoi.send(reponse);
+        }
+    }
 }

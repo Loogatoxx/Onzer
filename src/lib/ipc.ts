@@ -510,9 +510,30 @@ export interface DriveStatus {
   compte: string | null;
 }
 
+/** Miroir de `drive::RapportFichiers` : ce qu'un transfert de morceaux a donné. */
+export interface DriveFilesReport {
+  envoyes: number;
+  dejaLa: number;
+  recus: number;
+  doublons: number;
+  /** Manquants ici, mais que l'autre appareil n'a pas encore déposés. */
+  absents: number;
+  echecs: number;
+  interrompu: boolean;
+  premiereErreur: string | null;
+}
+
 /** Miroir de `drive::RapportDrive` : un rapport par appareil relevé sur Drive. */
 export interface DriveReport {
   appareils: SyncReport[];
+  /** Morceaux déposés parce qu'un autre appareil ne les avait pas. */
+  envoyes: number;
+  /** Morceaux récupérés et rangés ici. */
+  recus: number;
+  /** Manquants ici, que l'autre appareil n'a pas encore déposés. */
+  absents: number;
+  /** Ce qui a empêché le passage des fichiers ; l'état, lui, est passé. */
+  problemeFichiers: string | null;
 }
 
 /** Miroir de `sync::client::RapportTransfert`. */
@@ -887,6 +908,16 @@ export const ipc = {
   /** Relève les autres appareils sur Drive, fusionne, dépose notre état. */
   driveSync: (scope?: SyncScope): Promise<DriveReport> =>
     invoke<DriveReport>("drive_sync", { scope: scope ?? null }),
+
+  /** Dépose sur Drive les morceaux qu'il n'a pas encore. Long : suivre `onSyncTransfer`. */
+  driveSendFiles: (): Promise<DriveFilesReport> => invoke<DriveFilesReport>("drive_send_files"),
+
+  /** Récupère depuis Drive les morceaux des autres appareils qui manquent ici. */
+  driveFetchFiles: (scope?: SyncScope): Promise<DriveFilesReport> =>
+    invoke<DriveFilesReport>("drive_fetch_files", { scope: scope ?? null }),
+
+  /** Arrête le transfert en cours, après le morceau en train de passer. */
+  driveStopTransfer: (): Promise<void> => invoke("drive_stop_transfer"),
 
   linkOpen: (): Promise<boolean> => invoke<boolean>("link_open"),
 

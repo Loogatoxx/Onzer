@@ -190,12 +190,15 @@ pub struct RapportTransfert {
 }
 
 /// L'avancement, poussé vers l'interface morceau par morceau.
+///
+/// Partagé avec le transfert par Drive : l'interface écoute le même événement,
+/// quel que soit le chemin qu'empruntent les fichiers.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Avancement {
-    fait: usize,
-    total: usize,
-    titre: String,
+pub(crate) struct Avancement {
+    pub fait: usize,
+    pub total: usize,
+    pub titre: String,
 }
 
 /// Rapatrie les fichiers que l'autre appareil possède et pas nous.
@@ -253,25 +256,8 @@ pub async fn telecharger(
             Ok(ImportOutcome::Imported { .. }) | Ok(ImportOutcome::Restored { .. }) => {
                 rapport.recus += 1;
             }
-            Ok(ImportOutcome::Duplicate { existing_id, .. }) => {
+            Ok(ImportOutcome::Duplicate { .. }) => {
                 rapport.doublons += 1;
-
-                // # Pourquoi retenir ce que l'import vient de découvrir
-                //
-                // Il a reconnu le morceau en lisant son contenu — la seule
-                // façon d'y arriver quand ni le chemin ni les tags ne
-                // concordent. Sans mémoire, la fusion suivante le redemandera,
-                // on le retéléchargera, et il finira encore à la poubelle.
-                // Onze morceaux revenaient ainsi à chaque synchronisation.
-                if let Ok(Some(local)) = sqlx::query_scalar::<_, String>(
-                    "SELECT relative_path FROM tracks WHERE id = ?",
-                )
-                .bind(existing_id)
-                .fetch_optional(pool)
-                .await
-                {
-                    let _ = etat::noter_alias(pool, &morceau.chemin, &local).await;
-                }
             }
             Err(erreur) => {
                 tracing::warn!(chemin = %morceau.chemin, %erreur, "morceau non rapatrié");
@@ -357,9 +343,25 @@ async fn recevoir_un(
         .await
         .map_err(|erreur| OnzerError::Invalid(format!("lecture interrompue : {erreur}")))?;
 
+    ranger_un_fichier_recu(pool, paths, &morceau.chemin, &octets).await
+}
+
+/// Range un fichier venu d'un autre appareil — par le Wi-Fi ou par Drive.
+///
+/// # Pourquoi un seul chemin pour les deux transports
+///
+/// Le fichier passe par `import_file`, comme tout ce qui entre dans la
+/// bibliothèque : même nommage, même dédoublonnage, même journal. Deux façons
+/// d'entrer finiraient par avoir chacune leurs oublis.
+pub(crate) async fn ranger_un_fichier_recu(
+    pool: &SqlitePool,
+    paths: &PathResolver,
+    chemin_chez_l_autre: &str,
+    octets: &[u8],
+) -> Result<ImportOutcome> {
     // L'extension décide de l'importabilité : un fichier temporaire sans
     // extension serait refusé avant même d'être regardé.
-    let extension = std::path::Path::new(&morceau.chemin)
+    let extension = std::path::Path::new(chemin_chez_l_autre)
         .extension()
         .and_then(|valeur| valeur.to_str())
         .unwrap_or("mp3");
@@ -375,7 +377,7 @@ async fn recevoir_un(
     std::fs::create_dir_all(&atelier)?;
 
     let fichier = atelier.join(format!("{}.{extension}", uuid::Uuid::new_v4()));
-    std::fs::write(&fichier, &octets)?;
+    std::fs::write(&fichier, octets)?;
 
     let resultat =
         importer::import_file(pool, paths, &fichier, FileHandling::Organize, "auto_import").await;
@@ -384,6 +386,23 @@ async fn recevoir_un(
     // refuse comme doublon. Sans ce ménage, l'atelier grossirait de tout ce
     // qui a été refusé.
     let _ = std::fs::remove_file(&fichier);
+
+    // # Pourquoi retenir ce que l'import vient de découvrir
+    //
+    // Il a reconnu le morceau en lisant son contenu — la seule façon d'y
+    // arriver quand ni le chemin ni les tags ne concordent. Sans mémoire, la
+    // fusion suivante le redemandera, on le retéléchargera, et il finira encore
+    // à la poubelle. Onze morceaux revenaient ainsi à chaque synchronisation.
+    if let Ok(ImportOutcome::Duplicate { existing_id, .. }) = &resultat {
+        if let Ok(Some(local)) =
+            sqlx::query_scalar::<_, String>("SELECT relative_path FROM tracks WHERE id = ?")
+                .bind(existing_id)
+                .fetch_optional(pool)
+                .await
+        {
+            let _ = etat::noter_alias(pool, chemin_chez_l_autre, &local).await;
+        }
+    }
 
     resultat
 }

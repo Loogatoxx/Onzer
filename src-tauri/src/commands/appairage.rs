@@ -317,7 +317,15 @@ pub async fn fetch_missing_files(
     let code = code.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
     let paths = state.paths.read().await.clone();
 
-    client::telecharger(&app, &state.pool, &paths, host.trim(), port, &code, &tracks).await
+    let rapport =
+        client::telecharger(&app, &state.pool, &paths, host.trim(), port, &code, &tracks).await?;
+
+    // Des morceaux arrivés d'un autre appareil peuvent doubler ce qu'on a déjà
+    // sous un autre nom : le tri passe derrière.
+    if rapport.recus > 0 {
+        crate::library::doublons::trier_en_arriere_plan(state.pool.clone(), paths);
+    }
+    Ok(rapport)
 }
 
 #[derive(Serialize)]

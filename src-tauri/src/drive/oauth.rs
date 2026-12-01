@@ -332,11 +332,9 @@ fn ouvrir_dans_le_navigateur(url: &str) -> Result<()> {
         .map_err(|e| OnzerError::Invalid(format!("impossible d'ouvrir le navigateur : {e}")))
 }
 
+/// Le client partagé du module (voir `drive::http`).
 fn client_http() -> Result<reqwest::Client> {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|e| OnzerError::Invalid(format!("client HTTP : {e}")))
+    super::http()
 }
 
 async fn poster_formulaire(url: &str, corps: String) -> Result<reqwest::Response> {
@@ -346,7 +344,7 @@ async fn poster_formulaire(url: &str, corps: String) -> Result<reqwest::Response
         .body(corps)
         .send()
         .await
-        .map_err(|e| OnzerError::Invalid(format!("Google injoignable : {e}")))
+        .map_err(|e| OnzerError::Invalid(format!("Google injoignable : {}", super::api::causes(&e))))
 }
 
 async fn lire_jetons(reponse: reqwest::Response) -> Result<Jetons> {

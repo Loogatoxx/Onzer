@@ -442,7 +442,7 @@ async fn remove_duplicate(pool: &SqlitePool, track_id: i64) -> Result<bool> {
 /// Déplace un fichier en doublon dans `_Doublons`, à la racine de la bibliothèque.
 ///
 /// Jamais de suppression : l'utilisateur reste seul juge de ce qu'il jette.
-fn set_aside_file(path: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn set_aside_file(path: &std::path::Path) -> std::io::Result<()> {
     let Some(parent) = path.parent() else {
         return Err(std::io::Error::other("fichier sans dossier parent"));
     };

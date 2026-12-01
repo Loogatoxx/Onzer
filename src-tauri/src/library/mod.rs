@@ -7,6 +7,7 @@
 pub mod align;
 pub mod artwork;
 pub mod audio_hash;
+pub mod doublons;
 pub mod hash;
 pub mod importer;
 pub mod lyrics;

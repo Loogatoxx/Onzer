@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
@@ -34,8 +35,8 @@ import androidx.core.content.ContextCompat
  */
 class MainActivity : TauriActivity() {
   companion object {
-    /** `--color-base` de la feuille de style : #08080a. */
-    private val FOND = Color.rgb(8, 8, 10)
+    /** `--color-base` de la feuille de style (MASTER.md) : #0b0c0e. */
+    private val FOND = Color.rgb(11, 12, 14)
   }
 
   /**
@@ -67,8 +68,40 @@ class MainActivity : TauriActivity() {
         GoogleDrive.recevoir(this, retour.data)
       }
     GoogleDrive.attacher(this)
+    garderLaMusiqueAuRetour()
     demanderLAccesALaMusique()
     demanderLAccesComplet()
+  }
+
+  /**
+   * Le bouton Retour, au bout de l'historique, range Onzer au lieu de le fermer.
+   *
+   * # Pourquoi
+   *
+   * Par défaut, Android **détruit** l'activité quand on revient en arrière
+   * depuis la première page : la session média part avec elle, et la musique
+   * s'arrête au milieu d'un morceau. Spotify, lui, se range en arrière-plan et
+   * continue de jouer — c'est ce que la main attend d'un lecteur. Revenir
+   * ensuite rouvre l'application telle qu'on l'avait laissée, au lieu de la
+   * reconstruire (et de rejouer son démarrage, d'où venaient des relances
+   * capricieuses).
+   *
+   * # Pourquoi l'ordre suffit
+   *
+   * Les rappels de retour sont servis du dernier inscrit au premier. Celui de
+   * Wry, inscrit plus tard (à la création de la WebView), passe donc d'abord :
+   * il remonte l'historique de la page tant qu'il peut. Quand il ne peut plus,
+   * il se désactive et relance le retour — qui tombe alors ici.
+   */
+  private fun garderLaMusiqueAuRetour() {
+    onBackPressedDispatcher.addCallback(
+      this,
+      object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+          moveTaskToBack(true)
+        }
+      },
+    )
   }
 
   private fun demanderLAccesALaMusique() {

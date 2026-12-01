@@ -550,6 +550,9 @@ function TrackRow({
           disabled={unavailable}
           aria-label={`Lire ${track.title}`}
           onClick={onPlay}
+          // Le double-clic sur ce bouton n'est pas celui de la ligne : sans
+          // cet arrêt, il ouvrirait le grand lecteur juste après avoir lancé.
+          onDoubleClick={(event) => event.stopPropagation()}
           className="pointer-events-none absolute flex text-ink opacity-0 transition-opacity disabled:cursor-not-allowed group-hover:pointer-events-auto group-hover:opacity-100"
         >
           <Icon name={isCurrent && isPlaying ? "pause" : "play"} size={15} />

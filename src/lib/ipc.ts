@@ -1332,6 +1332,12 @@ export function formatDate(milliseconds: number): string {
   if (days <= 0) return "aujourd'hui";
   if (days === 1) return "hier";
   if (days < 7) return `il y a ${days} jours`;
+  // Comme Spotify : sous un mois, une durée relative se lit plus vite
+  // qu'une date — « il y a 3 semaines » dit d'emblée « récent ».
+  if (days < 30) {
+    const semaines = Math.floor(days / 7);
+    return semaines === 1 ? "il y a 1 semaine" : `il y a ${semaines} semaines`;
+  }
 
   return new Date(milliseconds).toLocaleDateString("fr-FR", {
     day: "numeric",

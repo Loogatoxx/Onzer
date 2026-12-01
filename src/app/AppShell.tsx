@@ -1329,6 +1329,14 @@ export function AppShell({
             onNavigate={navigate}
             playlists={playlists}
             onCreatePlaylist={createPlaylist}
+            onPlayPlaylist={(id) =>
+              void ipc
+                .playlistTracks(id)
+                .then((liste) =>
+                  liste.length === 0 ? undefined : playback.play(liste.map((track) => track.id), 0),
+                )
+                .catch(() => undefined)
+            }
           />
         )}
 

@@ -64,6 +64,8 @@ interface SidebarProps {
    */
   playlists: PlaylistSummary[];
   onCreatePlaylist: (name: string) => void;
+  /** Lance une playlist sans l'ouvrir (le bouton du survol, comme Spotify). */
+  onPlayPlaylist: (id: number) => void;
 }
 
 /**
@@ -81,6 +83,7 @@ export function Sidebar({
   onNavigate,
   playlists,
   onCreatePlaylist,
+  onPlayPlaylist,
 }: SidebarProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const active = routeKey(route);
@@ -185,6 +188,7 @@ export function Sidebar({
               onClick={() =>
                 onNavigate({ kind: "playlist", id: playlist.id, name: playlist.name })
               }
+              onPlay={() => onPlayPlaylist(playlist.id)}
             />
           ))}
 
@@ -279,28 +283,49 @@ function PlaylistItem({
   playlist,
   active,
   onClick,
+  onPlay,
 }: {
   playlist: PlaylistSummary;
   active: boolean;
   onClick: () => void;
+  onPlay: () => void;
 }) {
+  // # Lire sans ouvrir, comme Spotify
+  //
+  // Au survol, la pochette porte un bouton de lecture : on lance une playlist
+  // depuis la colonne sans quitter la page où l'on est. Deux boutons voisins
+  // plutôt qu'imbriqués — un bouton dans un bouton n'est pas du HTML valide,
+  // et le lecteur d'écran n'y retrouverait pas ses petits.
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors ${
-        active ? "bg-elevated" : "hover:bg-elevated"
-      }`}
-    >
-      <Artwork hash={playlist.coverHash} className="h-11 w-11 rounded" />
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold text-ink">
-          {playlist.name}
+    <div className="group relative">
+      <button
+        type="button"
+        onClick={onClick}
+        className={`flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors ${
+          active ? "bg-elevated" : "hover:bg-elevated"
+        }`}
+      >
+        <Artwork hash={playlist.coverHash} className="h-11 w-11 rounded-[var(--radius-cover)]" />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-ink">
+            {playlist.name}
+          </span>
+          <span className="block truncate text-xs text-ink-faint">
+            Playlist · {playlist.trackCount} titre{playlist.trackCount > 1 ? "s" : ""}
+          </span>
         </span>
-        <span className="block truncate text-xs text-ink-faint">
-          Playlist · {playlist.trackCount} titre{playlist.trackCount > 1 ? "s" : ""}
-        </span>
-      </span>
-    </button>
+      </button>
+      {playlist.trackCount > 0 && (
+        <button
+          type="button"
+          aria-label={`Lire ${playlist.name}`}
+          title={`Lire ${playlist.name}`}
+          onClick={onPlay}
+          className="absolute left-2 top-2 flex h-11 w-11 items-center justify-center rounded-[var(--radius-cover)] bg-base/60 text-ink opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <Icon name="play" size={18} />
+        </button>
+      )}
+    </div>
   );
 }

@@ -330,6 +330,8 @@ export function AppShell({
       switch (sort.column) {
         case "title":
           return sens * texte(gauche.title).localeCompare(texte(droite.title), "fr");
+        case "artist":
+          return sens * texte(gauche.artist).localeCompare(texte(droite.artist), "fr");
         case "album":
           return sens * texte(gauche.album).localeCompare(texte(droite.album), "fr");
         case "duration":
@@ -1696,9 +1698,13 @@ export function AppShell({
               state={playback.state}
               onToggle={() => void playback.toggle()}
               onNext={() => void playback.next()}
+              onPrevious={() => void playback.previous()}
+              isLoved={current !== null && loved.has(current.trackId)}
+              onToggleLoved={() => {
+                if (current !== null) void toggleLoved(current.trackId);
+              }}
               onOpen={() => navigate({ kind: "playing" })}
               onOpenQueue={() => navigate({ kind: "queue" })}
-              onSeek={(position) => void playback.seek(position)}
             />
           )}
 

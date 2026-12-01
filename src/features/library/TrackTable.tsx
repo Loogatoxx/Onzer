@@ -142,7 +142,7 @@ interface TrackTableProps {
  */
 const APPUI_LONG_MS = 450;
 
-export type SortColumn = "title" | "album" | "duration" | "added" | "plays";
+export type SortColumn = "title" | "artist" | "album" | "duration" | "added" | "plays";
 
 export interface TrackSort {
   column: SortColumn;
@@ -684,11 +684,18 @@ function TrackRow({
 }
 
 /** Ce que chaque colonne triable s'appelle, pour l'écrit et pour le menu. */
+//
+// # L'ordre du menu
+//
+// Celui de Spotify : « Ajoutés récemment » d'abord, parce que c'est l'ordre
+// par défaut de la bibliothèque et qu'il doit se lire en tête de liste ;
+// puis l'alphabet, puis l'artiste (le « Créateur » de Spotify).
 const NOMS_DE_TRI: Record<SortColumn, string> = {
-  title: "Titre",
+  added: "Ajoutés récemment",
+  title: "Alphabétique",
+  artist: "Artiste",
   album: "Album",
   duration: "Durée",
-  added: "Ajouté",
   plays: "Lectures",
 };
 
@@ -737,12 +744,15 @@ function TriCompact({
     };
   }, [ouvert]);
 
-  const courant =
-    sort === undefined
-      ? onSortReset === undefined
-        ? "Titre"
-        : "Ordre d'origine"
-      : NOMS_DE_TRI[sort.column];
+  // # Pourquoi « Ajoutés récemment » quand rien n'est choisi
+  //
+  // Sans tri choisi, la base rend la bibliothèque du plus récent au plus
+  // ancien. Le bouton affichait « Titre » : il annonçait un ordre alphabétique
+  // que la liste ne suivait pas. Il dit maintenant ce qu'on voit.
+  const parDefaut = onSortReset === undefined;
+  const effectif: TrackSort | undefined =
+    sort ?? (parDefaut ? { column: "added", descending: true } : undefined);
+  const courant = effectif === undefined ? "Ordre d'origine" : NOMS_DE_TRI[effectif.column];
 
   return (
     <div ref={ancre} className="relative flex justify-end px-1.5 pb-1 lg:hidden">
@@ -756,7 +766,7 @@ function TriCompact({
         {courant}
         <span
           className={`transition-transform duration-200 ${
-            sort?.descending === true ? "" : "rotate-180"
+            effectif?.descending === true ? "" : "rotate-180"
           }`}
         >
           <Icon name="chevronDown" size={12} />
@@ -789,7 +799,7 @@ function TriCompact({
           )}
 
           {(Object.keys(NOMS_DE_TRI) as SortColumn[]).map((colonne) => {
-            const actif = sort?.column === colonne;
+            const actif = effectif?.column === colonne;
             return (
               <button
                 key={colonne}
@@ -806,7 +816,7 @@ function TriCompact({
                 {actif && (
                   <span
                     className={`transition-transform duration-200 ${
-                      sort?.descending === true ? "" : "rotate-180"
+                      effectif?.descending === true ? "" : "rotate-180"
                     }`}
                   >
                     <Icon name="chevronDown" size={12} />

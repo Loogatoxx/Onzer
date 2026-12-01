@@ -27,10 +27,25 @@ export function useSeekGesture(
   durationMs: number,
   onSeek: (positionMs: number) => void,
 ) {
-  const depart = useRef<{ x: number; position: number } | null>(null);
+  return useSwipeGesture((sens) => {
+    const cible = positionMs + sens * SAUT_MS;
+    onSeek(Math.min(Math.max(0, cible), Math.max(0, durationMs)));
+  });
+}
+
+/**
+ * Un glissement horizontal, réduit à son sens : `1` vers la droite, `-1` vers
+ * la gauche.
+ *
+ * Le mini-lecteur s'en sert pour changer de morceau (comme Spotify : on
+ * pousse la pochette vers la gauche pour passer au suivant), le grand lecteur
+ * pour se déplacer de quinze secondes.
+ */
+export function useSwipeGesture(onSwipe: (sens: 1 | -1) => void) {
+  const depart = useRef<{ x: number } | null>(null);
 
   const commencer = (x: number) => {
-    depart.current = { x, position: positionMs };
+    depart.current = { x };
   };
 
   /** Vrai si le geste a été traité — l'appelant sait alors qu'il n'a rien à faire. */
@@ -42,8 +57,7 @@ export function useSeekGesture(
     const ecart = x - origine.x;
     if (Math.abs(ecart) < SEUIL_PX) return false;
 
-    const cible = origine.position + Math.sign(ecart) * SAUT_MS;
-    onSeek(Math.min(Math.max(0, cible), Math.max(0, durationMs)));
+    onSwipe(ecart > 0 ? 1 : -1);
     return true;
   };
 

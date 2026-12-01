@@ -1,5 +1,5 @@
 import { Artwork } from "@/features/library/Artwork";
-import { useSeekGesture } from "./useSeekGesture";
+import { useSwipeGesture } from "./useSeekGesture";
 import { Icon } from "@/components/Icon";
 import type { PlaybackSnapshot } from "@/lib/ipc";
 
@@ -12,10 +12,17 @@ import type { PlaybackSnapshot } from "@/lib/ipc";
  * position, volume, aléatoire, répétition, favori, paroles, file. Sur un
  * téléphone, elles deviendraient dix cibles de six millimètres côte à côte.
  *
- * Il reste donc **la pochette, le titre, et lecture/suivant** — ce qu'on fait
- * réellement d'un pouce, en marchant. Le reste se trouve dans l'écran de
- * lecture, qu'on ouvre en touchant la barre : c'est là qu'on a de la place et
- * qu'on regarde vraiment.
+ * Il reste donc **la pochette, le titre, le cœur et lecture** — la même
+ * barre que Spotify, que la main connaît déjà. Le morceau suivant n'a plus de
+ * bouton : on pousse la barre vers la gauche, comme on tourne une page, et
+ * vers la droite pour revenir. Le reste se trouve dans l'écran de lecture,
+ * qu'on ouvre en touchant la barre.
+ *
+ * # Pourquoi le cœur ici
+ *
+ * « J'aime ce morceau » se décide pendant qu'il passe, souvent sans regarder
+ * l'écran. L'obliger à ouvrir le grand lecteur, c'est perdre la moitié de
+ * ces envies en chemin.
  *
  * # La ligne de progression
  *
@@ -27,13 +34,18 @@ export function MiniPlayer({
   state,
   onToggle,
   onNext,
+  onPrevious,
+  isLoved,
+  onToggleLoved,
   onOpen,
   onOpenQueue,
-  onSeek,
 }: {
   state: PlaybackSnapshot;
   onToggle: () => void;
   onNext: () => void;
+  onPrevious: () => void;
+  isLoved: boolean;
+  onToggleLoved: () => void;
   /** Ouvre l'écran de lecture, où tout le reste se trouve. */
   onOpen: () => void;
   /**
@@ -46,9 +58,8 @@ export function MiniPlayer({
    * depuis la barre qui ne quitte jamais l'écran.
    */
   onOpenQueue: () => void;
-  onSeek: (positionMs: number) => void;
 }) {
-  const geste = useSeekGesture(state.positionMs, state.durationMs, onSeek);
+  const geste = useSwipeGesture((sens) => (sens < 0 ? onNext() : onPrevious()));
   const track = state.current;
   if (track === null) return null;
 
@@ -56,9 +67,8 @@ export function MiniPlayer({
     state.durationMs > 0 ? Math.min(1, state.positionMs / state.durationMs) : 0;
 
   return (
-    // Un glissement horizontal saute de quinze secondes : c'est le geste
-    // qu'on fait quand on rate une phrase, et il n'a nulle part où se poser
-    // sur une barre haute de cinquante pixels.
+    // Un glissement horizontal change de morceau : vers la gauche le
+    // suivant, vers la droite le précédent — le geste de Spotify.
     <div className="shrink-0 touch-pan-y border-t border-line bg-elevated" {...geste}>
       {/* # Deux cent cinquante millisecondes, et en ligne droite
 
@@ -98,20 +108,23 @@ export function MiniPlayer({
 
         <button
           type="button"
+          aria-label={isLoved ? "Retirer des favoris" : "Ajouter aux favoris"}
+          aria-pressed={isLoved}
+          onClick={onToggleLoved}
+          className={`pression flex h-10 w-10 shrink-0 items-center justify-center ${
+            isLoved ? "text-accent" : "text-ink-muted"
+          }`}
+        >
+          <Icon name={isLoved ? "heartFilled" : "heart"} size={20} />
+        </button>
+
+        <button
+          type="button"
           aria-label={state.isPlaying ? "Pause" : "Lire"}
           onClick={onToggle}
           className="pression flex h-10 w-10 shrink-0 items-center justify-center text-ink"
         >
           <Icon name={state.isPlaying ? "pause" : "play"} size={22} />
-        </button>
-
-        <button
-          type="button"
-          aria-label="Morceau suivant"
-          onClick={onNext}
-          className="pression flex h-10 w-10 shrink-0 items-center justify-center text-ink-muted"
-        >
-          <Icon name="next" size={20} />
         </button>
 
         <button

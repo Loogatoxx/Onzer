@@ -267,7 +267,9 @@ export function NowPlayingView({
         <p className="etiquette mt-3">
           {formatDuFichier(track.relativePath)}
           {" · "}
-          {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
+          {/* La même fonction que sous la barre : deux arrondis différents
+              affichaient 2:32 ici et 2:33 juste en dessous. */}
+          {formatDuration(state.durationMs > 0 ? state.durationMs : track.durationMs)}
         </p>
       </div>
 

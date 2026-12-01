@@ -1602,3 +1602,66 @@ de morceaux (Wi-Fi ou Drive). Le panneau manuel ne montre plus que les paires im
 
 **🎯 Objectif**
 Importer la discographie d'un artiste déjà à moitié présent sans avoir à trier quoi que ce soit.
+
+---
+
+## Entrée 045 — Autonomie totale, ergonomie Spotify
+
+**📝 Prompt**
+> okay maintenant tu va faire tout en autonomie sur les prochaine heure et tout ce que tu fait tu
+> commit sur github […] tu testera chaque bouton de mon spotify et recopier leur fonction leur
+> ergonomie […] TOUT EN AUTONOMIE
+
+**💬 Réponse (résumé)**
+Le tri des doublons tourne sur les deux appareils : 14 fusions sur le Mac, 12 sur le téléphone,
+7 paires reconnues différentes de chaque côté. La bibliothèque complète est sur Drive (3 024
+morceaux envoyés, aucun échec).
+
+Spotify parcouru sur le téléphone, sans rien modifier au compte : accueil, bibliothèque (filtres,
+tri en feuille, grille), page de playlist, page d'album teintée par la pochette, recherche
+(récents effaçables, suggestions, résultats mêlés). La lecture y est bloquée (pays du profil), le
+grand lecteur n'a donc pas pu être observé.
+
+Repris dans Onzer : le mini-lecteur se pousse pour changer de morceau et porte le cœur ; le tri
+par défaut dit enfin ce qu'il fait (« Ajoutés récemment », il affichait « Titre ») ; tri par
+artiste ajouté (le « Créateur » de Spotify).
+
+**🔧 Modifications**
+- ✏️ `MiniPlayer.tsx` : glissement = morceau suivant/précédent, cœur à la place du bouton suivant
+- ✏️ `useSeekGesture.ts` : `useSwipeGesture` générique
+- ✏️ `TrackTable.tsx`, `AppShell.tsx` : libellés de tri façon Spotify, tri par artiste
+
+**🎯 Objectif**
+Que la main qui connaît Spotify retrouve ses gestes dans Onzer.
+
+---
+
+## Entrée 046 — Refonte « Bande master » avec genjutsu
+
+**📝 Prompt**
+> et aussi tu vas refaire le design en suivant le skill/plugin de ce repo github
+> https://github.com/AThevon/genjutsu
+
+**💬 Réponse (résumé)**
+Pipeline `paint` de genjutsu appliqué en mode « personne ne répond » (consigne d'autonomie) :
+chaque question du brainstorm tranchée d'après le projet et notée comme hypothèse, thèses
+marquées **non validées**. Aperçu publié (artifact « Onzer bande master »).
+
+Thèse visuelle : l'étiquette d'une bande master d'archive. Châssis bleu-noir neutre, la seule
+couleur vive vient de la pochette en cours ; un ambre d'aiguille de VU-mètre marque l'action et ce
+qui joue ; Avenir Next (aucune requête réseau) ; données de fichier en chiffres mono tabulaires.
+Thèse d'interaction : sec, 120–220 ms, survol sans déplacement, rien au défilement. Mouvement
+signature : le fond du grand lecteur prend la teinte de la pochette en 400 ms.
+
+Révision après lecture du projet : la teinte reste au grand lecteur — un en-tête de bibliothèque
+teinté avait déjà été essayé puis retiré (voir `globals.css`).
+
+**🔧 Modifications**
+- ➕ `MASTER.md` : système de design complet, source unique de vérité
+- ✏️ `globals.css` : nouvelles valeurs des jetons (mêmes noms), mono, rayons, durées, `.etiquette`
+- ➕ `useTeintePochette.ts` ; ✏️ `NowPlayingView.tsx` : fond teinté et tramé
+- ✏️ En-tête de bibliothèque en paires étiquette/valeur, bouton lecture ambre
+- ✏️ Cibles tactiles 48 px, barre du haut pleine, anneau de focus, mouvement réduit complet
+
+**🎯 Objectif**
+Une identité qui dise ce qu'est Onzer : la musique qu'on possède, fichier par fichier.

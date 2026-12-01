@@ -257,6 +257,17 @@ export function NowPlayingView({
             </>
           )}
         </p>
+
+        {/* # L'étiquette de bande (MASTER.md)
+            Ce que le fichier est, écrit comme sur la tranche d'une boîte de
+            bande : son format, lu dans son extension, et sa durée. C'est ce
+            qu'un service de streaming ne peut pas montrer — le fichier n'y
+            est pas à toi. */}
+        <p className="etiquette mt-3">
+          {formatDuFichier(track.relativePath)}
+          {" · "}
+          {Math.floor(track.durationMs / 60000)}:{String(Math.floor((track.durationMs % 60000) / 1000)).padStart(2, "0")}
+        </p>
       </div>
 
       {/* ── Position ─────────────────────────────────────────────────── */}
@@ -483,4 +494,10 @@ function Minuteur({ restantDuMorceau }: { restantDuMorceau: number }) {
       )}
     </div>
   );
+}
+
+/** Le format d'un fichier, d'après son extension : « FLAC », « MP3 », « M4A ». */
+function formatDuFichier(chemin: string): string {
+  const point = chemin.lastIndexOf(".");
+  return point < 0 ? "Fichier" : chemin.slice(point + 1).toUpperCase();
 }

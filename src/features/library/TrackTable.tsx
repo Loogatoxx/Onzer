@@ -411,15 +411,32 @@ function TrackRow({
 
   return (
     <li
-      // # Un clic, pas deux
+      // # Au doigt un appui, à la souris un double-clic — comme Spotify
       //
-      // Le double-clic vient du bureau, où une liste sert autant à
-      // sélectionner qu'à ouvrir. Ici on ne sélectionne rien : on écoute. Et
-      // sur un écran tactile, le double-clic n'existe simplement pas.
+      // Sur un téléphone, toucher une ligne la lance : le double-tap n'existe
+      // pas. Sur le bureau, Spotify sépare les deux gestes — un clic désigne
+      // la ligne, un double-clic la lance — et la main qui vient de Spotify
+      // clique une fois pour viser avant d'agir. Lancer au premier clic, c'était
+      // couper la musique en cours à chaque geste de repérage.
+      //
+      // Le bouton de lecture du survol, à la place du numéro, reste un clic
+      // unique. Entrée lance la ligne désignée.
       //
       // Les zones qui font autre chose — nom d'artiste, album, menu — arrêtent
       // la propagation elles-mêmes.
-      onClick={() => {
+      tabIndex={-1}
+      onDoubleClick={() => {
+        if (onSelect !== undefined || unavailable || !pointeurFin()) return;
+        if (isCurrent) onOpenPlaying();
+        else onPlay();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || onSelect !== undefined || unavailable) return;
+        event.preventDefault();
+        if (isCurrent) onOpenPlaying();
+        else onPlay();
+      }}
+      onClick={(event) => {
         // # Pourquoi la sélection prend toute la place
         //
         // Tant qu'elle est ouverte, un appui ne peut plus vouloir dire deux
@@ -437,6 +454,12 @@ function TrackRow({
         // vient d'ouvrir.
         if (longPress.current) {
           longPress.current = false;
+          return;
+        }
+
+        // À la souris, un clic désigne seulement (voir plus haut).
+        if (pointeurFin()) {
+          event.currentTarget.focus();
           return;
         }
 
@@ -481,7 +504,7 @@ function TrackRow({
       //
       // Les listes natives, elles, s'éclairent. C'est ce qu'on attend d'une
       // ligne, et cela ne piège rien.
-      className={`${GRID} group rounded-md px-1.5 py-2 transition-colors hover:bg-elevated active:bg-raised lg:px-3 ${
+      className={`${GRID} group rounded-md px-1.5 py-2 outline-none transition-colors hover:bg-elevated focus:bg-raised active:bg-raised lg:px-3 ${
         isCurrent ? "bg-elevated/60" : ""
       } ${unavailable ? "opacity-40" : ""}`}
     >
@@ -1359,4 +1382,9 @@ function PlayingIndicator({ animated }: { animated: boolean }) {
       ))}
     </span>
   );
+}
+
+/** Une souris ou un pavé : le pointeur survole et vise au pixel. */
+function pointeurFin(): boolean {
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 }

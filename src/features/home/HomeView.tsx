@@ -271,7 +271,7 @@ function ResumeGrid({
 
           {/* Le bouton n'apparaît qu'au survol : la carte entière est déjà
               cliquable, il ne sert qu'à le rendre évident. */}
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-base opacity-0 transition-opacity group-hover:opacity-100">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-base opacity-0 transition-opacity group-hover:opacity-100">
             <span className="translate-x-[1px]">
               <Icon name="play" size={14} />
             </span>
@@ -301,7 +301,7 @@ function MixCard({
       <div className="relative overflow-hidden rounded-md">
         <CoverMosaic hashes={mix.coverHashes} />
 
-        <span className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-ink text-base opacity-0 shadow-lg shadow-black/40 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 translate-y-2">
+        <span className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-base opacity-0 shadow-lg shadow-black/40 transition-opacity group-hover:opacity-100">
           <span className={loading ? "animate-spin" : "translate-x-[1px]"}>
             <Icon name={loading ? "repeat" : "play"} size={18} />
           </span>

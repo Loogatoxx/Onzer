@@ -108,7 +108,7 @@ export function LyricsView({ track, positionMs, onSeek }: LyricsViewProps) {
                 type="button"
                 disabled={state.syncing}
                 onClick={() => void state.sync()}
-                className="flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
               >
                 <span className={state.syncing ? "animate-pulse" : ""}>
                   <Icon name="sparkle" size={15} />
@@ -156,7 +156,7 @@ function Empty({ state }: { state: ReturnType<typeof useLyrics> }) {
           type="button"
           disabled={state.searching}
           onClick={() => void state.search()}
-          className="flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
         >
           <span className={state.searching ? "animate-spin" : ""}>
             <Icon name={state.searching ? "repeat" : "search"} size={15} />
@@ -202,7 +202,7 @@ function Editor({ state }: { state: ReturnType<typeof useLyrics> }) {
         <button
           type="button"
           onClick={() => void state.save()}
-          className="rounded-full bg-ink px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:opacity-90"
+          className="rounded-full bg-accent px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft"
         >
           Enregistrer
         </button>

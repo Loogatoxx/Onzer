@@ -152,7 +152,7 @@ export function IdentifyPanel() {
               type="button"
               disabled={key.length === 0}
               onClick={() => void save()}
-              className="rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
             >
               Enregistrer
             </button>

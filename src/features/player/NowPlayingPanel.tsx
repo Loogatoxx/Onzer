@@ -220,7 +220,7 @@ function LyricsPane({
           <button
             type="button"
             onClick={() => void state.save()}
-            className="rounded-full bg-ink px-4 py-1.5 text-[13px] font-semibold text-base transition-opacity hover:opacity-90"
+            className="rounded-full bg-accent px-4 py-1.5 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft"
           >
             Enregistrer
           </button>
@@ -245,7 +245,7 @@ function LyricsPane({
           type="button"
           disabled={state.searching}
           onClick={() => void state.search()}
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
         >
           <span className={state.searching ? "animate-spin" : ""}>
             <Icon name={state.searching ? "repeat" : "search"} size={15} />

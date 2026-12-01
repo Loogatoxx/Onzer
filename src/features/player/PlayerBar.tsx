@@ -126,7 +126,7 @@ export function PlayerBar(props: PlayerBarProps) {
               aria-label={state.isPlaying ? "Pause" : "Lecture"}
               title={state.isPlaying ? "Pause" : "Lecture"}
               onClick={props.onToggle}
-              className="mx-1 flex h-10 w-10 items-center justify-center rounded-full bg-ink text-base transition-transform duration-150 hover:scale-[1.06] active:scale-95"
+              className="mx-1 flex h-10 w-10 items-center justify-center rounded-full bg-accent text-base transition-[background-color,transform] hover:bg-accent-soft active:scale-95"
             >
               {/* Le triangle de lecture est optiquement décentré : sa masse est
                   à gauche, il faut le pousser d'un poil pour qu'il paraisse

@@ -109,7 +109,7 @@ export function CorrectDialog({
             type="button"
             disabled={saving || title.trim() === ""}
             onClick={() => void save()}
-            className="rounded-full bg-ink px-5 py-2 text-[13px] font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="rounded-full bg-accent px-5 py-2 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
           >
             {saving ? "Enregistrement…" : "Corriger"}
           </button>

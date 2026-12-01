@@ -162,7 +162,7 @@ function FromPlaylist() {
             type="button"
             disabled={loading || pasted.trim() === ""}
             onClick={() => void comparePasted()}
-            className="flex items-center gap-2 rounded-full bg-ink px-5 py-2 text-[13px] font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="flex items-center gap-2 rounded-full bg-accent px-5 py-2 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
           >
             <span className={loading ? "animate-spin" : ""}>
               <Icon name={loading ? "repeat" : "search"} size={15} />
@@ -259,7 +259,7 @@ function FromPlaylist() {
           type="button"
           disabled={loading}
           onClick={() => void pick()}
-          className="flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[13px] font-semibold text-base transition-opacity hover:bg-accent-soft disabled:opacity-40"
         >
           <span className={loading ? "animate-spin" : ""}>
             <Icon name={loading ? "repeat" : "folder"} size={15} />

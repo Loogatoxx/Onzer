@@ -100,7 +100,7 @@ export function Telecommande() {
           aria-label={distant.enLecture ? "Mettre en pause" : "Reprendre la lecture"}
           disabled={occupe}
           onClick={() => ordonner(distant.enLecture ? "pause" : "lecture")}
-          className="pression flex h-12 w-12 items-center justify-center rounded-full bg-ink text-base disabled:opacity-40"
+          className="pression flex h-12 w-12 items-center justify-center rounded-full bg-accent text-base disabled:opacity-40"
         >
           <span className={distant.enLecture ? "" : "translate-x-[1px]"}>
             <Icon name={distant.enLecture ? "pause" : "play"} size={20} />

@@ -99,7 +99,7 @@ export function TrackNote({ trackId }: { trackId: number }) {
         <button
           type="button"
           onClick={() => void save()}
-          className="rounded-full bg-ink px-4 py-1 text-[12px] font-semibold text-base transition-opacity hover:opacity-90"
+          className="rounded-full bg-accent px-4 py-1 text-[12px] font-semibold text-base transition-opacity hover:bg-accent-soft"
         >
           Enregistrer
         </button>

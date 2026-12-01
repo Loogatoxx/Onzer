@@ -324,7 +324,7 @@ export function NowPlayingView({
           type="button"
           aria-label={state.isPlaying ? "Pause" : "Lire"}
           onClick={onToggle}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-ink text-base transition-transform duration-150 active:scale-95"
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-base transition-[background-color,transform] hover:bg-accent-soft active:scale-95"
         >
           <span className={state.isPlaying ? "" : "translate-x-[2px]"}>
             <Icon name={state.isPlaying ? "pause" : "play"} size={26} />

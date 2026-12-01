@@ -334,10 +334,13 @@ export function AppShell({
       switch (sort.column) {
         case "title":
           return sens * texte(gauche.title).localeCompare(texte(droite.title), "fr");
+        // Les inconnus à la fin dans les deux sens, comme en base (NULLS LAST).
         case "artist":
-          return sens * texte(gauche.artist).localeCompare(texte(droite.artist), "fr");
+          return inconnusALaFin(gauche.artist, droite.artist)
+            ?? sens * texte(gauche.artist).localeCompare(texte(droite.artist), "fr");
         case "album":
-          return sens * texte(gauche.album).localeCompare(texte(droite.album), "fr");
+          return inconnusALaFin(gauche.album, droite.album)
+            ?? sens * texte(gauche.album).localeCompare(texte(droite.album), "fr");
         case "duration":
           return sens * (gauche.durationMs - droite.durationMs);
         case "plays":
@@ -2849,4 +2852,12 @@ function Compte({
       {contenu}
     </button>
   );
+}
+
+/** Un nom absent passe après un nom connu, quel que soit le sens du tri. */
+function inconnusALaFin(a: string | null, b: string | null): number | undefined {
+  const videA = a === null || a.trim() === "";
+  const videB = b === null || b.trim() === "";
+  if (videA === videB) return videA ? 0 : undefined;
+  return videA ? 1 : -1;
 }

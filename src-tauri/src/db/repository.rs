@@ -996,9 +996,35 @@ impl Sort {
             SortColumn::Plays => "play_count",
         };
 
+        // # Les inconnus à la fin, dans les deux sens
+        //
+        // SQLite range NULL avant tout en ordre croissant : trier par artiste
+        // ouvrait la bibliothèque sur une page entière d'« Artiste inconnu ».
+        // Comme Spotify, ce qui n'a pas de nom passe après ce qui en a un,
+        // quel que soit le sens.
+        let vides = match self.column {
+            SortColumn::Artist | SortColumn::Album => " NULLS LAST",
+            _ => "",
+        };
+
         // Départage stable : deux morceaux de même durée doivent toujours
         // sortir dans le même ordre, sans quoi la page change à chaque appel.
-        format!("{critere} {sens}, t.id DESC")
+        format!("{critere} {sens}{vides}, t.id DESC")
+    }
+}
+
+#[cfg(test)]
+mod tests_tri {
+    use super::*;
+
+    #[test]
+    fn les_artistes_inconnus_passent_apres_les_autres_dans_les_deux_sens() {
+        for descending in [false, true] {
+            let clause = Sort { column: SortColumn::Artist, descending }.clause();
+            assert!(clause.contains("NULLS LAST"), "{clause}");
+        }
+        let titre = Sort { column: SortColumn::Title, descending: false }.clause();
+        assert!(!titre.contains("NULLS"), "{titre}");
     }
 }
 

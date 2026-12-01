@@ -183,6 +183,10 @@ export function AppShell({
   const [counts, setCounts] = useState<LibraryCounts | null>(null);
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
   const [loved, setLoved] = useState<ReadonlySet<number>>(new Set());
+  /** Les morceaux dont le cœur attend la réponse du cœur Rust. */
+  const coeursEnVol = useRef<Set<number>>(new Set());
+  /** Numéro de la dernière playlist lancée depuis la colonne. */
+  const lectureDePlaylist = useRef(0);
   const [generated, setGenerated] = useState<GeneratedPlaylist | null>(null);
 
   const [query, setQuery] = useState("");
@@ -952,6 +956,16 @@ export function AppShell({
   }
 
   async function toggleLoved(trackId: number) {
+    // # Un cœur à la fois par morceau
+    //
+    // Le cœur inverse l'état en base (`NOT is_loved`). Cinq appuis en une
+    // seconde partaient en cinq commandes concurrentes, dont les réponses
+    // pouvaient revenir dans le désordre : l'écran gardait la dernière
+    // arrivée, pas la dernière écrite, et montrait « aimé » sur un morceau
+    // qui ne l'était plus. Tant qu'une inversion est en vol, les appuis
+    // suivants sont ignorés.
+    if (coeursEnVol.current.has(trackId)) return;
+    coeursEnVol.current.add(trackId);
     try {
       const nowLoved = await ipc.toggleLoved(trackId);
       setLoved((previous) => {
@@ -966,6 +980,8 @@ export function AppShell({
       if (route.kind === "loved") bump();
     } catch (cause) {
       setError(String(cause));
+    } finally {
+      coeursEnVol.current.delete(trackId);
     }
   }
 
@@ -1329,14 +1345,19 @@ export function AppShell({
             onNavigate={navigate}
             playlists={playlists}
             onCreatePlaylist={createPlaylist}
-            onPlayPlaylist={(id) =>
+            onPlayPlaylist={(id) => {
+              // Deux playlists lancées coup sur coup : seule la dernière
+              // demandée doit jouer, même si la liste de la première revient
+              // après celle de la seconde.
+              const demande = ++lectureDePlaylist.current;
               void ipc
                 .playlistTracks(id)
-                .then((liste) =>
-                  liste.length === 0 ? undefined : playback.play(liste.map((track) => track.id), 0),
-                )
-                .catch(() => undefined)
-            }
+                .then((liste) => {
+                  if (demande !== lectureDePlaylist.current || liste.length === 0) return;
+                  return playback.play(liste.map((track) => track.id), 0);
+                })
+                .catch((cause: unknown) => setError(String(cause)));
+            }}
           />
         )}
 

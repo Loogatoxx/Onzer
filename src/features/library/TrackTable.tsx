@@ -431,6 +431,10 @@ function TrackRow({
         else onPlay();
       }}
       onKeyDown={(event) => {
+        // Seulement la ligne elle-même : un Entrée sur le menu ou le cœur,
+        // à l'intérieur, remonterait jusqu'ici et lancerait la lecture en
+        // plus de sa propre action.
+        if (event.target !== event.currentTarget) return;
         if (event.key !== "Enter" || onSelect !== undefined || unavailable) return;
         event.preventDefault();
         if (isCurrent) onOpenPlaying();

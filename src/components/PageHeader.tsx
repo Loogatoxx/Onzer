@@ -256,7 +256,7 @@ export function PageHeader({
             aria-label="Lire"
             title="Lire"
             onClick={onPlay}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-base transition-transform duration-150 hover:scale-[1.04] active:scale-95"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-base transition-[background-color,transform] duration-[var(--duration-rapide)] hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-95"
           >
             <span className="translate-x-[1px]">
               <Icon name="play" size={22} />
@@ -326,7 +326,8 @@ export function HeaderAction({
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
-      className={`pression flex h-10 w-10 items-center justify-center rounded-full ${
+      // 48 px : la cible minimale d'Android (mobile-principles).
+      className={`pression flex h-12 w-12 items-center justify-center rounded-full ${
         active ? "text-accent" : "text-ink-muted hover:text-ink"
       }`}
     >

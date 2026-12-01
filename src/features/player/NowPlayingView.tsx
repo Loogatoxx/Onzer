@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Artwork } from "@/features/library/Artwork";
+import { useTeintePochette } from "./useTeintePochette";
 import { Icon } from "@/components/Icon";
 import { formatDuration, ipc, type PlaybackSnapshot } from "@/lib/ipc";
 import { useFermeture } from "@/lib/useFermeture";
@@ -107,6 +108,7 @@ export function NowPlayingView({
   /** Le geste n'a le droit de tirer que si la page est déjà en haut. */
   const enHaut = useRef(true);
   const track = state.current;
+  const teinte = useTeintePochette(track?.artworkHash ?? null);
 
   if (track === null) {
     return (
@@ -119,6 +121,29 @@ export function NowPlayingView({
   const ratio = state.durationMs > 0 ? state.positionMs / state.durationMs : 0;
 
   return (
+    // # Le mouvement signature (MASTER.md)
+    //
+    // Le fond prend la teinte de la pochette, et la change en 400 ms quand le
+    // morceau change : seule la couleur de fond s'anime, sous un dégradé fixe
+    // vers `base`, donc rien ne se recalcule dans la mise en page. Sans
+    // pochette, le fond reste `surface`. En mouvement réduit, la règle globale
+    // de `globals.css` ramène la durée à zéro : la teinte change d'un coup.
+    //
+    // Le grain trame le dégradé : sur un écran à 256 niveaux par canal, un
+    // fondu vers le noir fait sinon des marches visibles.
+    <div
+      className="grain relative min-h-full w-full"
+      style={{
+        backgroundColor: teinte ?? "var(--color-surface)",
+        transition: "background-color var(--duration-teinte) var(--ease-out-soft)",
+        ["--grain-force" as string]: "0.04",
+      }}
+    >
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-[1]"
+      style={{ background: "linear-gradient(to bottom, transparent 0%, var(--color-base) 70%)" }}
+    />
     <div
       className="mx-auto flex w-full max-w-md flex-col px-6 pb-10 pt-6 lg:max-w-lg"
       // # Pourquoi le saut de quinze secondes n'est plus ici
@@ -352,6 +377,7 @@ export function NowPlayingView({
           cet écran, qui aèrent la pochette et le titre, rétréciraient des
           lignes déjà calculées pour tenir sur 375 px. */}
       <div className="-mx-6">{fileDAttente}</div>
+    </div>
     </div>
   );
 }

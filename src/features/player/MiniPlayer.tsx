@@ -111,7 +111,7 @@ export function MiniPlayer({
           aria-label={isLoved ? "Retirer des favoris" : "Ajouter aux favoris"}
           aria-pressed={isLoved}
           onClick={onToggleLoved}
-          className={`pression flex h-10 w-10 shrink-0 items-center justify-center ${
+          className={`pression flex h-12 w-12 shrink-0 items-center justify-center ${
             isLoved ? "text-accent" : "text-ink-muted"
           }`}
         >
@@ -122,7 +122,7 @@ export function MiniPlayer({
           type="button"
           aria-label={state.isPlaying ? "Pause" : "Lire"}
           onClick={onToggle}
-          className="pression flex h-10 w-10 shrink-0 items-center justify-center text-ink"
+          className="pression flex h-12 w-12 shrink-0 items-center justify-center text-ink"
         >
           <Icon name={state.isPlaying ? "pause" : "play"} size={22} />
         </button>
@@ -131,7 +131,7 @@ export function MiniPlayer({
           type="button"
           aria-label="File d'attente"
           onClick={onOpenQueue}
-          className="pression flex h-10 w-10 shrink-0 items-center justify-center text-ink-muted"
+          className="pression flex h-12 w-12 shrink-0 items-center justify-center text-ink-muted"
         >
           <Icon name="queue" size={19} />
         </button>

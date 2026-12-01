@@ -1,58 +1,71 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   Jetons de design d'Onzer.
+   Jetons de design d'Onzer — « Bande master ». Référence : MASTER.md.
 
-   # Parti pris chromatique : monochrome, plus un accent rare
-   Une interface musicale doit s'effacer devant les pochettes. Les couleurs de
-   l'écran viennent des albums, pas du châssis. Toute la charpente est donc en
-   niveaux de gris, et le violet n'apparaît qu'à trois endroits : le morceau en
-   cours, l'élément de navigation actif, et la barre de progression.
+   # Parti pris chromatique : un châssis neutre, la couleur vient des pochettes
+   Onzer est l'étiquette d'une bande master d'archive. La charpente est un
+   bleu-noir presque neutre ; la seule couleur vive est celle de la pochette
+   en cours, qui teinte le fond du lecteur. Un ambre d'aiguille de VU-mètre
+   marque l'action **et** ce qui joue : dans un lecteur, ce qu'on fait et ce
+   qu'on entend sont la même chose.
 
-   Aucun dégradé sur de grandes surfaces. Un dégradé attire l'œil ; s'il est
-   partout, il n'attire plus rien et fatigue.
+   # Pourquoi l'ambre a remplacé le violet
+   Le violet ne disait rien d'Onzer ; c'est la couleur par défaut des
+   interfaces « tech ». L'ambre est celle des voyants et des aiguilles d'un
+   appareil audio, et il porte le texte sombre (8,5:1) : un bouton de lecture
+   ambre se lit sans contour.
 
-   # Parti pris typographique : Avenir Next
-   Circular, la fonte de Spotify, est une linéale géométrique. Avenir, dessinée
-   par Adrian Frutiger en 1988, est l'ancêtre direct de cette famille : même
-   construction sur le cercle, mêmes proportions généreuses, la même chaleur.
-   Elle est livrée avec macOS — aucun téléchargement, aucune requête réseau — et
-   monte jusqu'au poids Heavy, ce qui donne de vrais titres d'affichage.
+   # Parti pris typographique : Avenir Next, et du mono pour les données
+   Avenir Next est livrée avec macOS — aucune requête réseau, ce qui compte
+   pour un lecteur hors ligne — et monte jusqu'au Heavy. Les données propres
+   à chaque fichier (format, fréquence, durée, lectures) sont en mono
+   tabulaire, comme sur la tranche d'une boîte de bande, et **seulement**
+   elles : le mono partout ne serait plus une étiquette, mais un costume.
    ═══════════════════════════════════════════════════════════════════════════ */
 @theme {
-  /* Fonds, du plus profond au plus élevé. */
-  --color-base: #08080a;
-  --color-surface: #121214;
-  --color-elevated: #1c1c20;
-  --color-raised: #26262b;
-  --color-line: #232327;
-  --color-line-soft: #1a1a1e;
+  /* Fonds, du plus profond au plus élevé. Une pointe de bleu : un gris pur
+     paraît éteint à côté des pochettes. */
+  --color-base: #0b0c0e;
+  --color-surface: #131418;
+  --color-elevated: #1b1d22;
+  --color-raised: #25272d;
+  --color-line: #24262c;
+  --color-line-soft: #17191d;
 
-  /* Texte. */
-  --color-ink: #f5f5f6;
-  --color-ink-muted: #a2a2aa;
-  --color-ink-faint: #6b6b74;
+  /* Texte. `ink-faint` reste au-dessus de 4,5:1 même sur `elevated`. */
+  --color-ink: #f2f2f0;
+  --color-ink-muted: #a6a8af;
+  --color-ink-faint: #858891;
 
-  /* L'accent. Rare, par principe — et **seul**.
-     Un second accent (le cyan #22d3ee) a vécu ici le temps de quelques
-     dégradés. Il n'a jamais servi en aplat : il n'était que le point d'arrivée
-     d'un fondu, c'est-à-dire une décoration. Une interface qui a deux couleurs
-     d'accent n'en a aucune. */
-  --color-accent: #8b5cf6;
-  --color-accent-soft: #a78bfa;
+  /* L'accent, seul. Texte posé dessus : toujours `text-base`. */
+  --color-accent: #e89b32;
+  --color-accent-soft: #f2b865;
 
-  /* États. */
-  --color-ok: #4ade80;
-  --color-warn: #e0a33a;
-  --color-danger: #ef6a6a;
+  /* États. Le jaune de l'avertissement s'éloigne de l'ambre de l'accent :
+     une alerte ne doit pas ressembler à un bouton. */
+  --color-ok: #5bd08a;
+  --color-warn: #e9d35b;
+  --color-danger: #f07070;
 
   /* Typographie. */
   --font-sans:
-    "Avenir Next", "Avenir", -apple-system, "Helvetica Neue", system-ui,
-    sans-serif;
+    "Avenir Next", "Avenir", -apple-system, "Helvetica Neue", Roboto,
+    system-ui, sans-serif;
   --font-display:
-    "Avenir Next", "Avenir", -apple-system, "Helvetica Neue", system-ui,
-    sans-serif;
+    "Avenir Next", "Avenir", -apple-system, "Helvetica Neue", Roboto,
+    system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+
+  /* Rayons : une pochette est une étiquette rectangulaire, un contrôle se
+     tient au doigt. */
+  --radius-cover: 4px;
+  --radius-control: 8px;
+
+  /* Durées. */
+  --duration-rapide: 120ms;
+  --duration-base: 180ms;
+  --duration-teinte: 400ms;
 
   /* Une seule courbe pour toute l'application : c'est ce qui donne
      l'impression que tout bouge du même geste. */
@@ -70,7 +83,7 @@
      différentes sur la même interface. C'est très exactement ce qu'on
      entend par « ça fait brut ». */
   --default-transition-timing-function: var(--ease-out-soft);
-  --default-transition-duration: 150ms;
+  --default-transition-duration: var(--duration-rapide);
 }
 
 @layer base {
@@ -93,6 +106,14 @@
     user-select: none;
     cursor: default;
     overflow: hidden;
+  }
+
+  /* # L'anneau de focus (desktop-principles)
+     Au clavier, l'élément actif doit se voir. `:focus-visible` le montre au
+     clavier sans l'imposer au clic. Ambre : c'est la couleur de l'action. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   /* Barres de défilement discrètes : présentes quand on défile, invisibles
@@ -139,7 +160,9 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }
@@ -171,6 +194,27 @@
     font-weight: 800;
     letter-spacing: -0.045em;
     line-height: 0.9;
+  }
+
+  /* ── L'étiquette de bande ────────────────────────────────────────────
+     Les données d'un fichier — format, fréquence, durée, comptes — écrites
+     comme sur la tranche d'une boîte de bande master. Réservée à ces
+     données : posée sur une navigation ou une légende, elle cesserait de
+     dire « ceci se mesure ». */
+  .etiquette {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-faint);
+  }
+
+  /* Une valeur mesurée, à la taille du texte qui l'entoure. */
+  .donnee {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
 
   /* Chiffres à chasse fixe : un compteur qui s'anime ne doit pas faire

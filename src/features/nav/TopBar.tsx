@@ -29,7 +29,7 @@ interface TopBarProps {
  */
 export function TopBar(props: TopBarProps) {
   return (
-    <header className="drag-region sticky top-0 z-20 flex shrink-0 items-center gap-3 bg-surface/80 px-4 py-3 backdrop-blur-xl">
+    <header className="drag-region sticky top-0 z-20 flex shrink-0 items-center gap-3 border-b border-line-soft bg-surface px-4 py-3">
       <div className="no-drag flex shrink-0 items-center gap-1">
         <NavArrow
           name="chevronLeft"

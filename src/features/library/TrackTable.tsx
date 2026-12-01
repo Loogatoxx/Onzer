@@ -581,7 +581,7 @@ function TrackRow({
                   <Icon name="lyrics" size={12} />
                 </span>
               )}
-              <span className="numerals">{formatDuration(track.durationMs)}</span>
+              <span className="donnee">{formatDuration(track.durationMs)}</span>
             </span>
           </div>
 
@@ -629,12 +629,12 @@ function TrackRow({
       </p>
 
       {/* ── Lectures ─────────────────────────────────────────────────── */}
-      <span className="numerals hidden text-right text-[13px] text-ink-faint xl:block">
+      <span className="donnee hidden text-right text-[12px] text-ink-faint xl:block">
         {track.playCount === 0 ? "—" : track.playCount.toLocaleString("fr-FR")}
       </span>
 
       {/* ── Durée ────────────────────────────────────────────────────── */}
-      <span className="numerals hidden text-center text-[13px] text-ink-muted lg:block">
+      <span className="donnee hidden text-center text-[12px] text-ink-muted lg:block">
         {formatDuration(track.durationMs)}
       </span>
 

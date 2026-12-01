@@ -2355,48 +2355,40 @@ function Page(props: PageProps) {
         title="Toute ta musique"
         meta={
           <>
-            {props.counts !== null && (
-              <>
-                <span className="font-semibold text-ink">
-                  {props.counts.tracks.toLocaleString("fr-FR")} morceaux
-                </span>
-                {/* # Trois nombres qui nomment trois pages
+            {/* # L'étiquette de bande (MASTER.md, premier écran)
 
-                    « 412 artistes » désigne une page qui existe, « 380 albums »
-                    aussi, et « 154 hors ligne » était **la seule mention de
-                    cette page sur tout le bureau** — la barre latérale n'y
-                    mène pas. On lit un compte, on veut voir ce qu'il compte :
-                    c'est le geste le plus naturel qui soit, et il ne menait
-                    nulle part. */}
-                <span className="text-ink-faint">·</span>
-                <button
-                  type="button"
+                Les vrais comptes de la bibliothèque, chacun sous son nom en
+                étiquette mono — comme la tranche d'une boîte de bande. Sur un
+                écran étroit, les paires passent à la ligne sans jamais
+                séparer un nombre de ce qu'il compte.
+
+                # Trois nombres qui nomment trois pages
+                « 412 artistes » désigne une page qui existe, « 380 albums »
+                aussi, et « 154 hors ligne » était la seule mention de cette
+                page sur tout le bureau. On lit un compte, on veut voir ce
+                qu'il compte : chaque paire mène à sa page. */}
+            {props.counts !== null && (
+              <span className="flex flex-wrap justify-center gap-x-5 gap-y-2 sm:justify-start">
+                <Compte nom="Morceaux" valeur={props.counts.tracks} />
+                <Compte
+                  nom="Artistes"
+                  valeur={props.counts.artists}
                   onClick={() => props.onNavigate({ kind: "artists" })}
-                  className="transition-colors hover:text-ink hover:underline"
-                >
-                  {props.counts.artists.toLocaleString("fr-FR")} artistes
-                </button>
-                <span className="text-ink-faint">·</span>
-                <button
-                  type="button"
+                />
+                <Compte
+                  nom="Albums"
+                  valeur={props.counts.albums}
                   onClick={() => props.onNavigate({ kind: "albums" })}
-                  className="transition-colors hover:text-ink hover:underline"
-                >
-                  {props.counts.albums.toLocaleString("fr-FR")} albums
-                </button>
+                />
                 {props.counts.unavailable > 0 && (
-                  <>
-                    <span className="text-ink-faint">·</span>
-                    <button
-                      type="button"
-                      onClick={() => props.onNavigate({ kind: "offline" })}
-                      className="text-warn transition-colors hover:underline"
-                    >
-                      {props.counts.unavailable} hors ligne
-                    </button>
-                  </>
+                  <Compte
+                    nom="Hors ligne"
+                    valeur={props.counts.unavailable}
+                    alerte
+                    onClick={() => props.onNavigate({ kind: "offline" })}
+                  />
                 )}
-              </>
+              </span>
             )}
           </>
         }
@@ -2789,5 +2781,40 @@ function MobileSearch({
         Annuler
       </button>
     </div>
+  );
+}
+
+/**
+ * Un compte de la bibliothèque : son nom en étiquette, sa valeur en chiffres
+ * tabulaires dessous. Cliquable quand il désigne une page.
+ */
+function Compte({
+  nom,
+  valeur,
+  alerte = false,
+  onClick,
+}: {
+  nom: string;
+  valeur: number;
+  alerte?: boolean;
+  onClick?: () => void;
+}) {
+  const contenu = (
+    <>
+      <span className={`etiquette block ${alerte ? "text-warn" : ""}`}>{nom}</span>
+      <span className={`donnee block text-[17px] font-semibold ${alerte ? "text-warn" : "text-ink"}`}>
+        {valeur.toLocaleString("fr-FR")}
+      </span>
+    </>
+  );
+  if (onClick === undefined) return <span className="grid gap-0.5 px-1 text-left">{contenu}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="grid min-h-12 gap-0.5 rounded-[var(--radius-control)] px-1 text-left transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {contenu}
+    </button>
   );
 }

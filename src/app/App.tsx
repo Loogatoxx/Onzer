@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AppShell } from "@/app/AppShell";
 import { SetupView } from "@/features/library/SetupView";
@@ -18,14 +18,54 @@ export function App() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // # Pourquoi un délai et une nouvelle tentative
+  //
+  // `appStatus` n'était demandé qu'une fois. Si sa réponse ne revenait jamais
+  // (revenir sur l'app après un long moment en arrière-plan), l'écran restait
+  // sur « Ouverture de la base… » sans rien proposer : il fallait fermer
+  // l'application de force. Maintenant, sans réponse au bout de quelques
+  // secondes, on redemande, et l'on propose un bouton tant que rien ne vient.
+  const [lent, setLent] = useState(false);
+
+  const attente = useRef(false);
+
   const refresh = useCallback(() => {
+    setLent(false);
+    attente.current = true;
+    const minuteur = window.setTimeout(() => {
+      // Toujours pas de réponse : on le dit, et on redemande.
+      if (!attente.current) return;
+      setLent(true);
+      window.setTimeout(() => {
+        if (attente.current) refresh();
+      }, 6000);
+    }, 6000);
     ipc
       .appStatus()
-      .then(setStatus)
-      .catch((cause: unknown) => setError(String(cause)));
+      .then((value) => {
+        attente.current = false;
+        setStatus(value);
+      })
+      .catch((cause: unknown) => {
+        attente.current = false;
+        setError(String(cause));
+      })
+      .finally(() => window.clearTimeout(minuteur));
   }, []);
 
   useEffect(refresh, [refresh]);
+
+  // Revenir sur l'app (écran rallumé, fenêtre de nouveau visible) : si l'on
+  // n'a toujours pas de réponse, on redemande tout de suite.
+  useEffect(() => {
+    const quandVisible = () => {
+      if (document.visibilityState === "visible" && status === null && error === null) {
+        refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", quandVisible);
+    return () => document.removeEventListener("visibilitychange", quandVisible);
+  }, [refresh, status, error]);
 
   if (error !== null) {
     return (
@@ -38,7 +78,24 @@ export function App() {
   if (status === null) {
     return (
       <Centered>
-        <p className="text-sm text-ink-muted">Ouverture de la base…</p>
+        <div className="flex flex-col items-center gap-4">
+          <p className="text-sm text-ink-muted">Ouverture de la base…</p>
+          {lent && (
+            <>
+              <p className="max-w-xs text-center text-xs text-ink-faint">
+                Ça prend plus de temps que prévu. Onzer réessaie toutes les six secondes ;
+                tu peux aussi réessayer maintenant.
+              </p>
+              <button
+                type="button"
+                onClick={refresh}
+                className="rounded-full bg-accent px-5 py-2 text-[13px] font-semibold text-base transition-colors hover:bg-accent-soft"
+              >
+                Réessayer
+              </button>
+            </>
+          )}
+        </div>
       </Centered>
     );
   }

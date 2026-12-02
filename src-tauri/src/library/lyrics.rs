@@ -317,6 +317,22 @@ pub fn read_sidecar(path: &Path) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
+/// Les paroles synchronisées qu'on a sur le disque, sans réseau.
+///
+/// Dans le fichier d'abord (trame `SYLT`), sinon dans le `.lrc` du même nom
+/// posé à côté — à condition qu'il soit horodaté. Un `.lrc` en texte brut
+/// n'apporte rien que le tag ne porte déjà.
+///
+/// # Pourquoi les deux
+///
+/// La passe locale de « Synchroniser » ne lisait que la trame `SYLT`. Or
+/// spotDL écrit le texte brut dans le tag et la version synchronisée dans un
+/// `.lrc` : la base gardait le texte brut, et le `.lrc` à côté n'était jamais
+/// lu.
+pub fn read_local_synced(path: &Path) -> Option<String> {
+    read_synced_from_file(path).or_else(|| read_sidecar(path).filter(|text| is_synced_text(text)))
+}
+
 /// Lit les paroles directement dans le fichier.
 ///
 /// `None` quand le fichier n'en porte pas — ce qui est le cas le plus fréquent.
@@ -441,6 +457,19 @@ mod tests {
             read_sidecar(&audio).as_deref(),
             Some("[00:01.00] Ligne")
         );
+    }
+
+    #[test]
+    fn un_lrc_synchronise_a_cote_est_lu_mais_pas_un_lrc_en_texte_brut() {
+        let dir = tempfile::tempdir().unwrap();
+        let audio = dir.path().join("01 - Nouméa.mp3");
+        std::fs::write(&audio, b"pas un vrai mp3").unwrap();
+
+        std::fs::write(audio.with_extension("lrc"), "[00:12.30]Hey, bébé\n[00:15.00]Yah").unwrap();
+        assert!(read_local_synced(&audio).is_some_and(|t| t.starts_with("[00:12.30]")));
+
+        std::fs::write(audio.with_extension("lrc"), "Hey, bébé\nYah").unwrap();
+        assert_eq!(read_local_synced(&audio), None);
     }
 
     #[test]

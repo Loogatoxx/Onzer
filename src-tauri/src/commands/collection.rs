@@ -339,7 +339,7 @@ pub async fn sync_lyrics(state: State<'_, AppState>) -> Result<i64> {
                 .ok()
                 .filter(|path| path.is_file())
                 .and_then(|path| {
-                    tokio::task::block_in_place(|| lyrics::read_synced_from_file(&path))
+                    tokio::task::block_in_place(|| lyrics::read_local_synced(&path))
                 });
 
             match found {

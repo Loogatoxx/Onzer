@@ -222,6 +222,15 @@ pub fn read(path: &Path) -> Result<TrackMetadata> {
             .filter(|value| !value.is_empty());
     }
 
+    // Un `.lrc` synchronisé posé à côté passe devant le texte brut du tag :
+    // c'est ce que dépose spotDL, et une fois le morceau rangé, la base aurait
+    // gardé le texte brut et ignoré la version qui défile.
+    if let Some(synchronisees) =
+        crate::library::lyrics::read_sidecar(path).filter(|text| crate::library::lyrics::is_synced_text(text))
+    {
+        metadata.lyrics = Some(synchronisees);
+    }
+
     // Repli sur le nom de fichier si les tags n'ont rien donné d'utile.
     if metadata.title.is_empty() || metadata.artists.is_empty() {
         apply_filename_fallback(path, &mut metadata);

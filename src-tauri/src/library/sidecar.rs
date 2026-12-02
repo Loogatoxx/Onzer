@@ -60,14 +60,12 @@ pub async fn adopt(pool: &SqlitePool, paths: &PathResolver) -> Result<AdoptionRe
     };
 
     let inbox = crate::ingest::inbox::inbox_path(root);
-    let Ok(entries) = std::fs::read_dir(&inbox) else {
-        return Ok(AdoptionReport::default());
-    };
 
     let mut report = AdoptionReport::default();
 
-    for entry in entries.flatten() {
-        let path = entry.path();
+    // Sous-dossiers compris : un `.lrc` vit à côté de son morceau, donc dans
+    // le dossier d'artiste qu'on a déposé.
+    for path in crate::ingest::inbox::fichiers_du_depot(&inbox) {
         if path.extension().is_none_or(|ext| ext != "lrc") {
             continue;
         }

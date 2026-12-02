@@ -380,8 +380,44 @@ pub(crate) fn move_into_library(
     // `rename` échoue avec EXDEV entre deux systèmes de fichiers — cas normal
     // ici, le fichier venant souvent du disque interne vers le SSD.
     match std::fs::rename(source, &destination) {
+        Ok(()) => {}
+        Err(_) => copy_then_remove(source, &destination)?,
+    }
+
+    emporter_les_paroles(source, &destination);
+    Ok(())
+}
+
+/// Emmène le `.lrc` du même nom avec son morceau.
+///
+/// # Pourquoi
+///
+/// Un téléchargeur qui produit des paroles synchronisées dépose
+/// `Titre.mp3` **et** `Titre.lrc` côte à côte. Seul l'audio partait se ranger :
+/// le `.lrc` restait seul au dépôt, et comme son nom ne porte pas l'artiste,
+/// rien ne savait plus à quel morceau il appartenait. Le poser à côté du
+/// morceau rangé, sous le même nom, suffit : Onzer y lit les paroles
+/// (`lyrics::read_sidecar`), comme tout autre lecteur.
+///
+/// # Sans gravité s'il échoue
+///
+/// Le morceau est déjà rangé ; on ne défait pas un import pour des paroles.
+/// Un `.lrc` déjà présent à destination n'est jamais écrasé.
+fn emporter_les_paroles(source: &Path, destination: &Path) {
+    let paroles = source.with_extension("lrc");
+    if !paroles.is_file() {
+        return;
+    }
+    let cible = destination.with_extension("lrc");
+    if cible.exists() {
+        return;
+    }
+    let resultat = match std::fs::rename(&paroles, &cible) {
         Ok(()) => Ok(()),
-        Err(_) => copy_then_remove(source, &destination),
+        Err(_) => copy_then_remove(&paroles, &cible),
+    };
+    if let Err(erreur) = resultat {
+        tracing::warn!(?paroles, %erreur, "paroles .lrc laissées au dépôt");
     }
 }
 
@@ -496,6 +532,37 @@ fn prune_album_dir(dir: &Path) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn le_lrc_suit_son_morceau_sans_jamais_en_ecraser_un() {
+        let dir = tempfile::tempdir().unwrap();
+        let depot = dir.path().join("_Inbox/Jok'air/Nouméa");
+        let rangement = dir.path().join("Jok'air/Nouméa");
+        std::fs::create_dir_all(&depot).unwrap();
+        std::fs::create_dir_all(&rangement).unwrap();
+
+        // Le morceau a déjà été déplacé ; reste son .lrc au dépôt.
+        std::fs::write(depot.join("Nouméa.lrc"), "[00:01.00]paroles").unwrap();
+        let source = depot.join("Nouméa.mp3");
+        let destination = rangement.join("01 - Nouméa.mp3");
+
+        emporter_les_paroles(&source, &destination);
+        assert_eq!(
+            std::fs::read_to_string(rangement.join("01 - Nouméa.lrc")).unwrap(),
+            "[00:01.00]paroles"
+        );
+        assert!(!depot.join("Nouméa.lrc").exists());
+
+        // Un .lrc déjà en place n'est pas écrasé, et l'autre reste au dépôt.
+        std::fs::write(depot.join("Nouméa.lrc"), "autre").unwrap();
+        emporter_les_paroles(&source, &destination);
+        assert_eq!(
+            std::fs::read_to_string(rangement.join("01 - Nouméa.lrc")).unwrap(),
+            "[00:01.00]paroles"
+        );
+        assert!(depot.join("Nouméa.lrc").exists());
+    }
+
     use super::*;
 
     async fn base() -> (tempfile::TempDir, SqlitePool, PathResolver) {

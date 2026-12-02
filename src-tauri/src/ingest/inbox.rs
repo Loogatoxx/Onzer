@@ -121,20 +121,52 @@ impl StabilityTracker {
 /// Non récursif : un dépôt est un dépôt, pas une arborescence. Cela évite aussi
 /// qu'un dossier en cours de copie soit exploré à moitié.
 pub fn list_candidates(inbox: &Path) -> Vec<(PathBuf, u64)> {
-    let Ok(entries) = std::fs::read_dir(inbox) else {
-        return Vec::new();
-    };
-
-    entries
-        .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
-        .map(|entry| entry.path())
+    fichiers_du_depot(inbox)
+        .into_iter()
         .filter(|path| importer::is_importable(path))
         .filter_map(|path| {
             let size = std::fs::metadata(&path).ok()?.len();
             Some((path, size))
         })
         .collect()
+}
+
+/// Tous les fichiers du dépôt, sous-dossiers compris.
+///
+/// # Pourquoi les sous-dossiers
+///
+/// Les albums sont déposés par artiste (`_Inbox/Ariana Grande/…`). Lister
+/// seulement la racine ne voyait donc aucun morceau : 1 193 fichiers audio
+/// restaient ignorés, et seul un `.lrc` posé à la racine était repris.
+///
+/// On n'entre pas dans `_Doublons`, où vivent les fichiers écartés : les y
+/// réimporter reviendrait à rejouer la décision de les écarter.
+pub fn fichiers_du_depot(inbox: &Path) -> Vec<PathBuf> {
+    let mut fichiers = Vec::new();
+    let mut a_visiter = vec![inbox.to_path_buf()];
+
+    while let Some(dossier) = a_visiter.pop() {
+        let Ok(entrees) = std::fs::read_dir(&dossier) else {
+            continue;
+        };
+        for entree in entrees.flatten() {
+            let chemin = entree.path();
+            let Ok(type_) = entree.file_type() else {
+                continue;
+            };
+            if type_.is_dir() {
+                let nom = entree.file_name();
+                if nom != "_Doublons" && !nom.to_string_lossy().starts_with('.') {
+                    a_visiter.push(chemin);
+                }
+            } else if type_.is_file() {
+                fichiers.push(chemin);
+            }
+        }
+    }
+
+    fichiers.sort();
+    fichiers
 }
 
 /// Écarte un fichier déjà connu, dans `_Inbox/_Doublons/`.
@@ -188,6 +220,27 @@ pub fn inbox_path(library_root: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_depot_se_lit_par_artiste_et_album_mais_pas_dans_les_doublons() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = dir.path();
+        let album = inbox.join("PLK/Enna");
+        std::fs::create_dir_all(&album).unwrap();
+        std::fs::create_dir_all(inbox.join("_Doublons")).unwrap();
+        std::fs::write(album.join("Enna.mp3"), b"x").unwrap();
+        std::fs::write(album.join("._Enna.mp3"), b"x").unwrap();
+        std::fs::write(album.join("Enna.lrc"), b"x").unwrap();
+        std::fs::write(inbox.join("_Doublons/vieux.mp3"), b"x").unwrap();
+        std::fs::write(inbox.join("racine.mp3"), b"x").unwrap();
+
+        let tous = fichiers_du_depot(inbox);
+        assert!(tous.contains(&album.join("Enna.lrc")));
+        assert!(!tous.iter().any(|p| p.starts_with(inbox.join("_Doublons"))));
+
+        let audio: Vec<_> = list_candidates(inbox).into_iter().map(|(p, _)| p).collect();
+        assert_eq!(audio, vec![album.join("Enna.mp3"), inbox.join("racine.mp3")]);
+    }
 
     fn chemin(nom: &str) -> PathBuf {
         PathBuf::from(format!("/inbox/{nom}"))

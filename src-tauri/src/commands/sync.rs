@@ -199,6 +199,14 @@ const FAILURES: &str = "_echecs.txt";
 
 /// Boucle `spotdl`, **une requête à la fois**.
 ///
+/// # Les paroles synchronisées
+///
+/// `--generate-lrc` écrit un `.lrc` horodaté à côté du morceau (l'aide de
+/// spotdl le recommande plutôt que des paroles synchronisées dans le tag, que
+/// beaucoup de lecteurs lisent mal) ; `--lyrics synced musixmatch genius`
+/// cherche d'abord une version synchronisée. Le dépôt rattache ensuite le
+/// `.lrc` à son morceau tout seul (`library::sidecar`, après chaque import).
+///
 /// # Pourquoi ne pas lui donner le fichier
 ///
 /// `spotdl` sait lire une liste. Mesuré sur trente recommandations : à la
@@ -222,7 +230,7 @@ fn spotdl_command(list_path: &std::path::Path, inbox: &std::path::Path) -> Strin
 
     format!(
         ": > {failures}; while IFS= read -r q; do [ -n \"$q\" ] || continue; \
-n=$(ls -1 {inbox_quoted} | wc -l); {} download \"$q\" --output {}; \
+n=$(ls -1 {inbox_quoted} | wc -l); {} download \"$q\" --generate-lrc --lyrics synced musixmatch genius --output {}; \
 [ \"$(ls -1 {inbox_quoted} | wc -l)\" -gt \"$n\" ] || printf '%s\\n' \"$q\" >> {failures}; \
 done < {}",
         shell_quote(&spotdl_binary()),

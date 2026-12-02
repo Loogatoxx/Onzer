@@ -1665,3 +1665,36 @@ teinté avait déjà été essayé puis retiré (voir `globals.css`).
 
 **🎯 Objectif**
 Une identité qui dise ce qu'est Onzer : la musique qu'on possède, fichier par fichier.
+
+---
+
+## Entrée 047 — Chaos QA, Retour qui garde la musique, synchro Drive qui boucle
+
+**📝 Prompts**
+> quand je fais synchro sur la version mac […] sa transfert 5 musique a chaque fois les meme a
+> aucun moment il dis que tout est bon — puis : et ensuite configure moi zotify
+
+**💬 Réponse (résumé)**
+Audit `chaos-qa-engineer` sur ce qui venait d'être retravaillé, sur le vrai téléphone : glissements
+en série, grand lecteur ouvert et fermé quatre fois, tri tapé cinq fois, arrêt forcé et relance,
+cœur tapé cinq fois puis vérifié en base après relance. Huit défauts corrigés (cœur en course,
+Entrée en double, playlist la plus ancienne qui gagnait, format lu dans un dossier, inconnus en
+tête du tri par artiste, Retour qui coupait la musique, durée 2:32 contre 2:33, renvoi Drive sans
+fin).
+
+La synchro Drive comparait la taille de Drive à celle de la base, restée ancienne après la
+réécriture des tags : les mêmes morceaux repartaient à chaque fois. Elle compare maintenant la
+taille réelle du fichier, corrige la base, et dit « Tout est à jour » quand c'est le cas.
+
+Zotify : non configuré — il contourne la protection des flux de Spotify et demanderait les
+identifiants du compte.
+
+**🔧 Modifications**
+- ✏️ `drive/mod.rs` : taille mesurée sur le disque, `corriger_les_tailles`
+- ✏️ `CarteDrive.tsx` : « Tout est à jour »
+- ✏️ `MainActivity.kt` : Retour → arrière-plan (`moveTaskToBack`)
+- ✏️ `db/repository.rs` : `NULLS LAST` pour artiste et album, test
+- ➕ `teinte.ts`, `teinte.test.ts` ; `npm run test:front`
+
+**🎯 Objectif**
+Des gestes qui tiennent sous la pression, et une synchro qui sait dire qu'elle a fini.

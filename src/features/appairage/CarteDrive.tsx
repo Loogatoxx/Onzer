@@ -190,7 +190,18 @@ function RapportFichiersSynchro({ rapport }: { rapport: DriveReport }) {
       `${pluriel(rapport.absents, "morceau manque", "morceaux manquent")} encore : l'autre appareil ne les a pas déposés. Synchronise depuis lui, puis reviens synchroniser ici.`,
     );
 
-  if (lignes.length === 0 && rapport.problemeFichiers === null) return null;
+  // # Le dire quand tout est bon
+  //
+  // Sans rien à transférer, le bloc disparaissait : on ne savait pas si la
+  // synchronisation avait fini, échoué ou rien vérifié. Une phrase le dit.
+  if (lignes.length === 0 && rapport.problemeFichiers === null) {
+    return (
+      <p className="mt-2 flex items-center gap-2 rounded-lg border border-line px-3.5 py-3 text-[12px] text-ok">
+        <Icon name="check" size={14} />
+        Tout est à jour : rien à déposer, rien à récupérer.
+      </p>
+    );
+  }
 
   return (
     <div className="mt-2 rounded-lg border border-line px-3.5 py-3 text-[12px] leading-relaxed text-ink-muted">

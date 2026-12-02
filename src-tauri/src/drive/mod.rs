@@ -706,6 +706,34 @@ pub enum Etendue {
 ///
 /// `avancer(fait, total, titre)` est appelé avant chaque morceau, puis une
 /// dernière fois à la fin.
+/// Remet en base la taille réelle des fichiers qui en ont changé.
+///
+/// Sans gravité si elle échoue : la comparaison avec Drive se fait déjà sur
+/// la taille du disque. Corriger la base garde juste l'état annoncé aux autres
+/// appareils (« ce que coûterait de récupérer ») exact.
+async fn corriger_les_tailles(
+    pool: &SqlitePool,
+    morceaux: &[&crate::sync::fusion::MorceauSync],
+    reelles: &std::collections::HashMap<String, i64>,
+) {
+    for morceau in morceaux {
+        let Some(&reelle) = reelles.get(&morceau.chemin) else { continue };
+        if reelle == morceau.taille {
+            continue;
+        }
+        let resultat = sqlx::query(
+            "UPDATE tracks SET file_size = ? WHERE relative_path = ? AND deleted_at IS NULL",
+        )
+        .bind(reelle)
+        .bind(&morceau.chemin)
+        .execute(pool)
+        .await;
+        if let Err(erreur) = resultat {
+            tracing::warn!(chemin = %morceau.chemin, %erreur, "taille non corrigée en base");
+        }
+    }
+}
+
 pub async fn envoyer_les_morceaux(
     pool: &SqlitePool,
     paths: &PathResolver,
@@ -738,16 +766,49 @@ pub async fn envoyer_les_morceaux(
         }
     }
 
+    let candidats: Vec<_> = local
+        .morceaux
+        .iter()
+        .filter(|m| m.disponible)
+        .filter(|m| etendue == Etendue::Tout || attendus.contains(&m.chemin))
+        .collect();
+
+    // # La taille du disque, pas celle de la base
+    //
+    // Onzer réécrit les tags d'un fichier après l'import (paroles, pochette,
+    // album) : sa taille change, et la base gardait l'ancienne. La
+    // comparaison avec Drive échouait donc pour toujours — le vrai fichier
+    // partait, Drive notait sa vraie taille, et au tour suivant l'ancienne
+    // taille de la base ne correspondait toujours pas : les mêmes morceaux
+    // repartaient à chaque synchronisation, sans fin.
+    //
+    // On mesure donc le fichier lui-même, et l'on corrige la base au passage.
+    let chemins: Vec<(String, Option<std::path::PathBuf>)> = candidats
+        .iter()
+        .map(|m| (m.chemin.clone(), paths.resolve(&m.chemin).ok()))
+        .collect();
+    let tailles_reelles: std::collections::HashMap<String, i64> =
+        tokio::task::spawn_blocking(move || {
+            chemins
+                .into_iter()
+                .filter_map(|(chemin, fichier)| {
+                    let taille = std::fs::metadata(fichier?).ok()?.len();
+                    Some((chemin, i64::try_from(taille).ok()?))
+                })
+                .collect()
+        })
+        .await
+        .map_err(|e| OnzerError::Invalid(format!("mesure des fichiers interrompue : {e}")))?;
+    corriger_les_tailles(pool, &candidats, &tailles_reelles).await;
+
     let mut rapport = RapportFichiers::default();
     let mut a_envoyer = Vec::new();
-    for morceau in local.morceaux.iter().filter(|m| m.disponible) {
-        if etendue == Etendue::Attendus && !attendus.contains(&morceau.chemin) {
-            continue;
-        }
+    for morceau in candidats {
+        let taille = tailles_reelles.get(&morceau.chemin).copied().unwrap_or(morceau.taille);
         match deposes.get(&fichiers::cle(&morceau.chemin)) {
             // Même taille : le même fichier. Une taille inconnue d'un côté ne
             // justifie pas de tout renvoyer.
-            Some(depose) if depose.taille == morceau.taille || morceau.taille == 0 => {
+            Some(depose) if depose.taille == taille || taille == 0 => {
                 rapport.deja_la += 1;
             }
             depose => a_envoyer.push((morceau, depose.map(|d| d.id.clone()))),

@@ -66,11 +66,14 @@ pub async fn adopt(pool: &SqlitePool, paths: &PathResolver) -> Result<AdoptionRe
     // Sous-dossiers compris : un `.lrc` vit à côté de son morceau, donc dans
     // le dossier d'artiste qu'on a déposé.
     for path in crate::ingest::inbox::fichiers_du_depot(&inbox) {
-        if path.extension().is_none_or(|ext| ext != "lrc") {
+        // `._Titre.lrc` n'est pas un .lrc : c'est la fiche de métadonnées que
+        // macOS pose à côté de chaque fichier sur un disque exFAT. La lire
+        // échouait à chaque passage du dépôt, toutes les quelques secondes.
+        if importer::should_skip(&path) || path.extension().is_none_or(|ext| ext != "lrc") {
             continue;
         }
 
-        match adopt_one(pool, paths, &path).await {
+        match adopt_one(pool, paths, &path, artiste_du_dossier(&inbox, &path).as_deref()).await {
             Ok(true) => report.adopted += 1,
             Ok(false) => report.orphans += 1,
             Err(error) => {
@@ -84,12 +87,23 @@ pub async fn adopt(pool: &SqlitePool, paths: &PathResolver) -> Result<AdoptionRe
 }
 
 /// Rattache un fichier. `false` quand aucun morceau ne lui correspond.
-async fn adopt_one(pool: &SqlitePool, paths: &PathResolver, lrc: &Path) -> Result<bool> {
+async fn adopt_one(
+    pool: &SqlitePool,
+    paths: &PathResolver,
+    lrc: &Path,
+    artiste_du_dossier: Option<&str>,
+) -> Result<bool> {
     let Some(stem) = lrc.file_stem().map(|stem| stem.to_string_lossy().to_string()) else {
         return Ok(false);
     };
 
-    let Some(track_id) = find_track(pool, &split_name(&stem)).await? else {
+    // « Titre.lrc » rangé dans `_Inbox/Artiste/Album/` : le nom du fichier ne
+    // porte pas l'artiste, le dossier si. Sans lui, on chercherait au titre
+    // seul — et « La nuit » appartient à bien des artistes.
+    let (artiste, titre) = split_name(&stem);
+    let artiste = artiste.or_else(|| artiste_du_dossier.map(str::to_string));
+
+    let Some(track_id) = find_track(pool, &(artiste, titre)).await? else {
         return Ok(false);
     };
 
@@ -120,13 +134,30 @@ async fn adopt_one(pool: &SqlitePool, paths: &PathResolver, lrc: &Path) -> Resul
     if let Some(relative_path) = relative_path {
         if let Ok(audio) = importer::absolute_path(paths, &relative_path) {
             let destination = audio.with_extension("lrc");
-            if let Err(error) = std::fs::rename(lrc, &destination) {
+            // `rename` écrase la destination sans prévenir : un .lrc déjà posé
+            // à côté du morceau reste en place, celui-ci reste au dépôt.
+            if destination.exists() {
+                tracing::info!(?destination, "un .lrc est déjà à côté du morceau");
+            } else if let Err(error) = std::fs::rename(lrc, &destination) {
                 tracing::warn!(?destination, %error, "fichier .lrc non déplacé");
             }
         }
     }
 
     Ok(true)
+}
+
+/// L'artiste d'un fichier rangé dans le dépôt par dossier.
+///
+/// `_Inbox/PLK/Enna Boost/Billet d'20.lrc` → « PLK ». Rien pour un fichier
+/// posé à la racine, ni pour un dossier technique (`_Doublons`…).
+fn artiste_du_dossier(inbox: &Path, fichier: &Path) -> Option<String> {
+    let relatif = fichier.strip_prefix(inbox).ok()?;
+    let mut parties = relatif.components();
+    let premier = parties.next()?.as_os_str().to_string_lossy().to_string();
+    // Au moins un niveau sous ce dossier : sinon `premier` est le fichier.
+    parties.next()?;
+    (!premier.starts_with('_') && !premier.starts_with('.')).then_some(premier)
 }
 
 /// Sépare « Artiste - Titre » en ses deux moitiés.
@@ -191,6 +222,18 @@ async fn find_track(pool: &SqlitePool, (artist, title): &(Option<String>, String
 mod tests {
     use super::*;
     use crate::db;
+
+    #[test]
+    fn l_artiste_se_lit_dans_le_premier_dossier_du_depot() {
+        let inbox = Path::new("/m/_Inbox");
+        assert_eq!(
+            artiste_du_dossier(inbox, Path::new("/m/_Inbox/PLK/Enna Boost/Billet d'20.lrc")).as_deref(),
+            Some("PLK")
+        );
+        assert_eq!(artiste_du_dossier(inbox, Path::new("/m/_Inbox/PLK/Titre.lrc")).as_deref(), Some("PLK"));
+        assert_eq!(artiste_du_dossier(inbox, Path::new("/m/_Inbox/Damso - Macarena.lrc")), None);
+        assert_eq!(artiste_du_dossier(inbox, Path::new("/m/_Inbox/_Doublons/x.lrc")), None);
+    }
 
     #[test]
     fn separe_l_artiste_du_titre() {
